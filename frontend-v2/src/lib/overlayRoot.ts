@@ -1,10 +1,7 @@
 /**
  * Container dos overlays (busca, modais) que vivem fora do `.app`.
  *
- * Fica DENTRO do `#app-frame` (ver `screenOrientation.ts`): `position:
- * fixed` dentro de um ancestral com `transform` usa esse ancestral como
- * containing block - e o que mantem a busca/modal alinhados a tela
- * quando o app Android gira o catalogo para paisagem.
+ * Fica DENTRO do `#app-frame`.
  */
 let cached: HTMLElement | null = null
 

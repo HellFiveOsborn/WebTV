@@ -388,8 +388,7 @@ function SearchOverlay({ open, query, onQueryChange, onClose }: SearchOverlayPro
   /*
    * Renderizado via portal em `#overlay-root`: o `backdrop-filter` da barra
    * superior criaria um containing block e a tela de busca ficaria presa
-   * ao cabecalho em vez de cobrir a janela inteira. O container fica dentro
-   * do frame que gira no modo paisagem (ver `lib/screenOrientation.ts`).
+   * ao cabecalho em vez de cobrir a janela inteira.
    */
   return createPortal(
     <div
