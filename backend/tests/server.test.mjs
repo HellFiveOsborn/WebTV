@@ -48,7 +48,7 @@ async function stop(child) {
   await new Promise(r => setTimeout(r, 300))
 }
 
-test('backend: /health responde e /channels traz o catalogo com CORS', async t => {
+test('backend: /health responde com CORS', async t => {
   const child = startBackend()
   t.after(() => stop(child))
 
@@ -59,10 +59,31 @@ test('backend: /health responde e /channels traz o catalogo com CORS', async t =
   assert.equal(health.headers.get('access-control-allow-origin'), '*')
   const healthBody = await health.json()
   assert.equal(healthBody.ok, true)
+})
+
+test('backend: /channels traz o catalogo com CORS', async t => {
+  const child = startBackend()
+  t.after(() => stop(child))
+
+  assert.ok(await waitReady(), 'backend deveria subir')
 
   const res = await fetch(`${BASE}/channels`, { headers: { Origin: 'https://exemplo.com' } })
-  assert.equal(res.status, 200)
+
+  // O CORS vem do proprio backend: vale mesmo quando o upstream falha.
   assert.equal(res.headers.get('access-control-allow-origin'), '*', 'precisa liberar CORS')
+
+  if (res.status === 502) {
+    // O catalogo vem de um site de terceiro (embedcanais.online). Quando
+    // ele esta fora do ar - ou bloqueia a rede do runner do CI - o
+    // backend responde 502. O CI nao pode depender de um site externo:
+    // o teste e marcado como "skipped" (o mesmo padrao do `test:parser:live`
+    // da v2). Localmente, com o site no ar, ele roda inteiro.
+    const body = await res.json().catch(() => ({}))
+    t.skip(`upstream indisponivel: ${body.error || `HTTP ${res.status}`}`)
+    return
+  }
+
+  assert.equal(res.status, 200)
 
   const body = await res.json()
   assert.ok(body.count > 50, `esperava >50 canais, veio ${body.count}`)
