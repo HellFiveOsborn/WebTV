@@ -57,11 +57,29 @@
  * le `json.getString("id")` no nivel raiz. Se o listener recebesse
  * `{type, payload, timestamp}`, o `id` estaria um nivel abaixo e o
  * Kotlin lancaria `JSONException`. Ver `lib/events.ts`.
+ *
+ * ## Por que os eventos saem com `emitGuaranteed`
+ *
+ * O Kotlin assina os eventos no `onPageFinished` (o guard). Ate ele
+ * assinar, um evento emitido pela v2 se perde. E o `channel:clicked`
+ * perdido e o que deixa o usuario **preso no canal**:
+ *
+ * - sem `channel:clicked`, o Kotlin nao tem `activeChannelId` e, no
+ *   `onPageFinished` da pagina do canal, ele nao injeta NENHUM script;
+ * - sem o script do player simples, o "Back" do controle remoto nao tem
+ *   quem trate na pagina do canal - e o WebView consome a tecla sem
+ *   chamar o `onBackPressed` do Kotlin;
+ * - sem `navigated:home` quando a grade carrega, o Kotlin fica com o
+ *   flag `closeNavigationScheduled` ligado e **ignora o proximo
+ *   fechamento** ("Close navigation already scheduled").
+ *
+ * O `emitGuaranteed` entrega o evento pelo bridge quando o guard ainda
+ * nao assinou. Ver `lib/events.ts`.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { EmbedcanaisChannel } from './parseEmbedcanais.js'
-import { emitWhenBridgeReady, eventBus } from './events.js'
+import { emitGuaranteed, emitWhenBridgeReady, eventBus } from './events.js'
 import { emitCloseEvents } from './channelClose.js'
 import { ChannelType, channelKeyOf, channelTypeOf, playerUrlOf } from './channelSession.js'
 import {
@@ -265,7 +283,10 @@ export function useBridgeIntegration({
       }),
     )
 
-    eventBus.emit('scripts:loaded', { scripts: payload })
+    // `emitGuaranteed`: o Kotlin so indexa os scripts se o evento
+    // chegar. Sem o `channel:clicked` e o `scripts:loaded`, o canal
+    // fica sem script nenhum na pagina (e sem o tratamento do "Back").
+    emitGuaranteed('scripts:loaded', { scripts: payload })
   }, [])
 
   /* ------------------------------------------------------------------ *
@@ -298,14 +319,27 @@ export function useBridgeIntegration({
     const alreadyClosed = closedRef.current
     closedRef.current = true
 
-    emitCloseEvents(
-      (type, payload) => eventBus.emit(type, payload),
+    const closed = emitCloseEvents(
+      (type, payload) => emitGuaranteed(type, payload),
       {
         channelId: current.key,
         channelName: current.channel.name,
         alreadyClosed,
       },
     )
+
+    // A volta para a grade precisa RESETAR o estado do app Kotlin.
+    //
+    // O Kotlin guarda um flag (`closeNavigationScheduled`) que trava a
+    // navegacao de volta para a grade depois do primeiro fechamento.
+    // Quem reseta esse flag e o `navigated:home` - e ele precisa sair
+    // AGORA, antes que o app fique com o estado travado.
+    //
+    // So quando o fechamento realmente saiu: um segundo "Back" (o
+    // `alreadyClosed`) nao precisa repetir o reset.
+    if (closed) {
+      emitGuaranteed('navigated:home', { timestamp: Date.now() })
+    }
 
     // Limpa a API do canal: o Kotlin e o site leem `activeId`/`activeName`.
     const api = window.WebTV?.channel
@@ -416,7 +450,14 @@ export function useBridgeIntegration({
       //
       //    O payload tem `id`/`name`/`type` NO NIVEL RAIZ: e o que o
       //    `WebTVBridge.onChannelClicked` le (`json.getString("id")`).
-      eventBus.emit('channel:clicked', {
+      //
+      //    `emitGuaranteed`: este evento e o que faz o Kotlin saber que
+      //    existe um canal aberto (`activeChannelId`). Sem ele, o
+      //    `onPageFinished` da pagina do canal nao injeta NENHUM script
+      //    (o `if (activeChannelId != null)` do Kotlin) - e o script do
+      //    player simples, que trata o "Back", nunca entra. O usuario
+      //    ficaria preso no canal.
+      emitGuaranteed('channel:clicked', {
         id: key,
         name: channel.name,
         type,
@@ -470,7 +511,10 @@ export function useBridgeIntegration({
     const matching = scriptsForUrl(scriptsRef.current, url)
     if (matching.length === 0) return
 
-    eventBus.emit('scripts:preloaded', {
+    // `emitGuaranteed`: o Kotlin usa este payload para injetar os
+    // scripts que casam com a URL do canal. Perdido, o canal abre sem
+    // os scripts do Gist (o banner VIP volta a aparecer).
+    emitGuaranteed('scripts:preloaded', {
       url,
       scripts: toBridgeScripts(matching),
     })
@@ -480,11 +524,44 @@ export function useBridgeIntegration({
    * 7) `navigated:home`
    *
    * O Kotlin reseta o estado de injecao quando a pagina volta para a
-   * home. A v2 sinaliza isso ao trocar de categoria ou ao voltar para
-   * o inicio.
+   * home. A v2 sinaliza isso ao trocar de categoria, ao voltar para
+   * o inicio E quando a grade CARREGA.
    * ------------------------------------------------------------------ */
   const notifyNavigatedHome = useCallback(() => {
-    eventBus.emit('navigated:home', { timestamp: Date.now() })
+    emitGuaranteed('navigated:home', { timestamp: Date.now() })
+  }, [])
+
+  /**
+   * A grade carregou: avisa o app Kotlin.
+   *
+   * ## Por que isso e o que tira o usuario do "preso no canal"
+   *
+   * O Kotlin guarda um flag (`closeNavigationScheduled`) que trava a
+   * navegacao de volta para a grade depois do **primeiro** fechamento:
+   *
+   * ```kotlin
+   * if (closeNavigationScheduled) {
+   *     WebTVLog.d("Main", "Close navigation already scheduled, ignoring duplicate")
+   *     return   // <- e o app fica preso no canal
+   * }
+   * ```
+   *
+   * O unico lugar que reseta esse flag e o `handleNavigatedHome()`, que
+   * roda quando o app recebe o `navigated:home`. A v1 emitia esse evento
+   * quando a grade carregava (`frontend/src/App.tsx`); a v2 so emitia ao
+   * trocar de categoria - entao, depois do primeiro canal fechado, o
+   * "Back" do controle remoto parava de responder e o usuario ficava
+   * preso no canal, so voltando para a grade forcando a parada do app.
+   *
+   * O `emitGuaranteed` entrega o evento mesmo antes do guard do Kotlin
+   * assinar (ele assina no `onPageFinished`) - e o `handleNavigatedHome`
+   * do Kotlin roda logo depois, liberando o proximo fechamento.
+   */
+  const homeNotifiedRef = useRef(false)
+  useEffect(() => {
+    if (homeNotifiedRef.current) return
+    homeNotifiedRef.current = true
+    emitGuaranteed('navigated:home', { timestamp: Date.now() })
   }, [])
 
   return { active, openChannel, closeChannel, notifyNavigatedHome }

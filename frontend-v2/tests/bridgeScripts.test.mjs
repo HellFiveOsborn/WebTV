@@ -498,3 +498,90 @@ test('o player simples recebe o id do canal (para fechar na pagina do canal)', (
     'o player simples precisa receber o id do canal',
   )
 })
+
+/* ------------------------------------------------------------------ *
+ * A entrega dos eventos ao app Kotlin
+ *
+ * O Kotlin so assina os eventos no `onPageFinished` (o guard). Ate ele
+ * assinar, um evento emitido pela v2 se perde - e o `channel:clicked`
+ * perdido e o que deixa o usuario preso no canal (sem `activeChannelId`
+ * o Kotlin nao injeta o script do player, que trata o "Back").
+ * ------------------------------------------------------------------ */
+
+test('openChannel entrega o channel:clicked com garantia (nao se perde no bus)', () => {
+  const start = SOURCE.indexOf('const openChannel = useCallback(')
+  assert.ok(start > 0, 'nao encontrei openChannel')
+  const end = SOURCE.indexOf('setActive({ channel, key, type, url })', start)
+  assert.ok(end > start, 'nao encontrei o fim de openChannel')
+
+  const body = SOURCE.slice(start, end)
+
+  assert.ok(
+    body.includes("emitGuaranteed('channel:clicked'"),
+    'o channel:clicked precisa sair com garantia (bridge direto)',
+  )
+  assert.ok(
+    !body.includes("eventBus.emit('channel:clicked'"),
+    'o channel:clicked nao pode sair so pelo bus (o guard pode nao ter assinado)',
+  )
+})
+
+test('o scripts:loaded sai com garantia (o Kotlin precisa indexar o script do player)', () => {
+  const body = emitScriptsLoadedBody()
+
+  assert.ok(
+    body.includes("emitGuaranteed('scripts:loaded'"),
+    'o scripts:loaded precisa sair com garantia (bridge direto)',
+  )
+  assert.ok(
+    !body.includes("eventBus.emit('scripts:loaded'"),
+    'o scripts:loaded nao pode sair so pelo bus',
+  )
+})
+
+test('a grade carregada avisa o app Kotlin (navigated:home no mount)', () => {
+  // O Kotlin so reseta o `closeNavigationScheduled` no
+  // `handleNavigatedHome()` - e ele roda no `navigated:home`. Sem esse
+  // evento na carga da grade, o segundo fechamento era ignorado
+  // ("Close navigation already scheduled") e o usuario ficava preso.
+  assert.ok(
+    SOURCE.includes("emitGuaranteed('navigated:home'"),
+    'a volta para a grade precisa sair com garantia',
+  )
+
+  const start = SOURCE.indexOf('const homeNotifiedRef = useRef(false)')
+  assert.ok(start > 0, 'nao encontrei o guard do mount')
+  const end = SOURCE.indexOf('}, [])', start)
+  assert.ok(end > start, 'nao encontrei o fim do efeito do mount')
+
+  const body = SOURCE.slice(start, end)
+  assert.ok(
+    body.includes("emitGuaranteed('navigated:home', { timestamp: Date.now() })"),
+    'a grade precisa avisar o app quando carrega',
+  )
+  assert.ok(
+    body.includes('if (homeNotifiedRef.current) return'),
+    'o aviso da carga da grade precisa sair uma vez so (StrictMode monta duas vezes)',
+  )
+})
+
+test('closeChannel avisa a volta para a grade (reseta o estado do app)', () => {
+  const body = closeChannelBody()
+
+  assert.ok(
+    body.includes('emitGuaranteed('),
+    'os eventos de fechamento precisam sair com garantia',
+  )
+  assert.ok(
+    body.includes("emitGuaranteed('navigated:home'"),
+    'o fechamento precisa avisar a volta para a grade (o flag do Kotlin)',
+  )
+  assert.ok(
+    body.includes('if (closed) {'),
+    'o reset so sai quando o fechamento realmente saiu (o "Back" duplo)',
+  )
+  assert.ok(
+    !body.includes('eventBus.emit('),
+    'o fechamento nao pode sair so pelo bus',
+  )
+})

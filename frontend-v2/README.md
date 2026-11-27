@@ -139,7 +139,7 @@ mesmo contrato do `appBridge.js` que o proprio Kotlin injeta.
 | `scripts:preloaded` | Antes de abrir um canal | `{url, scripts: [...]}` - os scripts que valem para a URL |
 | `search:changed` | Termo da busca mudou | `{query}` |
 | `category:changed` | Categoria escolhida | `{categoryId, categoryName}` |
-| `navigated:home` | Volta para a home | `{timestamp}` |
+| `navigated:home` | Volta para a home **e quando a grade carrega** | `{timestamp}` |
 | `channel:closing` / `player:closed` / `channel:close` | Fecha o canal | `{channelId, channelName, timestamp}` (no **nivel raiz**) |
 
 ### Fechar o canal
@@ -186,6 +186,59 @@ ficaria aberto. Por isso o script injetado:
 O `id` do canal viaja no prefixo `window.__webtv_channel_info` (o
 script precisa dele: o `WebTVBridge.onPlayerClosed` exige `channelId`).
 
+### O "Back" que nao respondia (o usuario preso no canal)
+
+Dois casos faziam o "Back" do controle remoto nao responder - e o
+usuario so voltava para a grade forcando a parada do app:
+
+**1. O flag `closeNavigationScheduled` do Kotlin ficava ligado.**
+
+O Kotlin trava a navegacao de volta para a grade depois do **primeiro**
+fechamento:
+
+```kotlin
+if (closeNavigationScheduled) {
+    WebTVLog.d("Main", "Close navigation already scheduled, ignoring duplicate")
+    return   // <- e o app fica preso no canal
+}
+```
+
+O unico lugar que reseta esse flag e o `handleNavigatedHome()`, que roda
+quando o app recebe o `navigated:home`. A v1 emitia esse evento quando a
+**grade carregava**; a v2 so emitia ao trocar de categoria - entao, depois
+do primeiro canal fechado, todo fechamento seguinte era ignorado.
+
+Agora a v2 emite o `navigated:home` em dois momentos:
+
+- quando a **grade carrega** (o `useBridge.ts`, no mount) - e o que
+  libera o proximo fechamento;
+- quando o **canal fecha** (`closeChannel`) - o estado do app e
+  resetado na hora, sem esperar a grade recarregar.
+
+**2. O `channel:clicked` se perdia antes do guard assinar.**
+
+O Kotlin so assina os eventos no `onPageFinished` (o guard). Ate ele
+assinar, um evento emitido pela v2 se perde. E o `channel:clicked`
+perdido e fatal: sem ele o Kotlin nao tem `activeChannelId` e, no
+`onPageFinished` da pagina do canal, ele **nao injeta nenhum script**:
+
+```kotlin
+if (activeChannelId != null) { ... injectChannelScripts(url) ... }
+```
+
+Sem o script do player simples, o "Back" na pagina do canal nao tem
+quem trate - e o WebView consome a tecla sem chamar o `onBackPressed` do
+Kotlin.
+
+Por isso os eventos que dependem do app usam `emitGuaranteed`
+(`lib/events.ts`): quando o guard ainda nao assinou, o evento vai
+**direto pelo bridge** (`window.WebTVBridge`, que existe desde o inicio
+da pagina). Quando o guard ja assinou, o proprio guard encaminha - e o
+bridge nao e chamado (evita entrega duplicada).
+
+Valem para o `channel:clicked`, o `scripts:loaded`, o
+`scripts:preloaded`, o `navigated:home` e os eventos de fechamento.
+
 ### `window.WebTV.channel`
 
 API que o Kotlin e o site carregado no WebView chamam para fechar o canal:
@@ -202,8 +255,9 @@ window.WebTV.channel.close()   // fecha o canal e avisa o Kotlin
 | **A `appBridge.js` do Kotlin** | Ela sai cedo se o flag estiver ligado (`if (window.__webtvAppBridgeInjected) return;`) e assim **nao sobrescreve** o bus da v2. Se ela chegar primeiro (ordem invertida), a v2 **preserva** o bus do Kotlin e envolve o `emit` dele. As duas ordens funcionam. |
 | **`channel:close` x `onChannelClosed`** | O Kotlin expoe `onChannelClosed` (com "d"), mas o evento se chama `channel:close`. A conversao automatica geraria `onChannelClose` - que nao existe. Ha um mapa de excecoes em `lib/events.ts`. |
 | **Corrida do `app:loaded`** | O Kotlin assina no `onPageFinished`; a v2 resolve o catalogo do cache local em milissegundos. O `app:loaded` (e o `scripts:loaded`) sao guardedos por `emitWhenBridgeReady()`, que espera o flag `__webtvListenersActive` do Kotlin. |
+| **Evento emitido antes do guard assinar** | O `emit` sozinho se perde nessa janela. O `emitGuaranteed` (`lib/events.ts`) entrega o evento pelo bridge quando o guard ainda nao assinou - e nao chama o bridge quando ele ja assinou (evita duplicar). Usado no `channel:clicked`, `scripts:loaded`, `scripts:preloaded`, `navigated:home` e no fechamento. |
 | **Nao emitir `player:opened`** | Ele faz o Kotlin injetar os scripts **imediatamente**. No fluxo `redirect` a pagina do canal ainda nao carregou - a injecao cairia na pagina da v2, e o script do player substitui o documento inteiro (destruindo a UI). A injecao acontece no `onPageFinished` do Kotlin, na pagina do canal. |
-| **Evitar laco de eventos** | O `emit` da v2 **nao** chama o `WebTVBridge` diretamente: quem encaminha e o guard que o Kotlin instala. Se o `emit` chamasse o bridge, os eventos injetados pelo Kotlin voltariam como `player:closed` -> `onPlayerClosed` -> re-emissao -> laco. |
+| **Evitar laco de eventos** | O `emit` da v2 **nao** chama o `WebTVBridge` diretamente: quem encaminha e o guard que o Kotlin instala. Se o `emit` chamasse o bridge, os eventos injetados pelo Kotlin voltariam como `player:closed` -> `onPlayerClosed` -> re-emissao -> laco. O `emitGuaranteed` so usa o bridge **fora** de listener de `player:closed` (e o Kotlin nao re-emite `channel:clicked`/`scripts:loaded`/`navigated:home`). |
 | **Os scripts de injecao** | Vem do mesmo gist da v1 (mesma fonte, sem divergencia). O gist envia `Access-Control-Allow-Origin: *`, entao a v2 le direto do browser. |
 | **O player simples nao vem do gist** | O gist tem o script, mas indexado pelos ids de canal da **v1** (`1779525189328`) e pelas URLs do Gist - nenhum casa com a chave da v2 (`${id}-${slug}`). A v2 entrega o seu proprio, indexado pelo canal (ver abaixo). |
 | **A ordem do `scripts:loaded`** | O `channelScripts` do Kotlin e um LRU de **50** entradas, e o gist traz **70 `channelIds`** - que enchem o LRU e expulsam o canal da v2. Por isso o payload vai **gist primeiro, scripts da v2 depois**: o canal indexado por ultimo fica como a entrada mais recente. Ver `lib/useBridge.ts`. |
@@ -420,8 +474,10 @@ npm run lint
   teclas de Back, a ordem dos tres eventos, o payload no nivel raiz e o
   "fecha so uma vez").
 - `tests/bridgeScripts.test.mjs` - a entrega dos scripts ao Kotlin (a
-  ordem do payload contra o LRU de 50, a corrida do gist e as invariantes
-  do fechamento).
+  ordem do payload contra o LRU de 50, a corrida do gist, as invariantes
+  do fechamento e a garantia de entrega dos eventos).
+- `tests/events.test.mjs` - o barramento de eventos (o payload no nivel
+  raiz, as duas ordens de carregamento e o `emitGuaranteed`).
 - `tests/simplePlayerScript.test.mjs` - o script de injecao do player
   simples (o prefixo do canal, o "Back", o escaping do Kotlin e o
   validador do admin).
@@ -443,6 +499,7 @@ node frontend-v2/tests/verify-dpad-grid.mjs    # grid (4 direcoes) + busca
 node frontend-v2/tests/verify-dpad-ok.mjs      # Enter/OK ativa o item em foco
 node frontend-v2/tests/verify-dpad-back.mjs    # Back/Backspace fecha o canal
 node frontend-v2/tests/verify-bridge.mjs       # contrato com o Kotlin (Events API)
+node frontend-v2/tests/verify-bridge-order.mjs # as 2 ordens de carga + o clique antes do guard
 node frontend-v2/tests/verify-simple-player.mjs # o player e o "Back" na pagina do canal
 ```
 

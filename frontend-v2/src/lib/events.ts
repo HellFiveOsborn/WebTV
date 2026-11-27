@@ -467,3 +467,58 @@ export function emitWhenBridgeReady<T extends EventType>(
     eventBus.emit(type, payload)
   }, BRIDGE_READY_POLL_MS)
 }
+
+/**
+ * Emite um evento e **GARANTE** que o app Kotlin recebe.
+ *
+ * ## Por que o `emit` sozinho nao basta
+ *
+ * O Kotlin assina os eventos no `onPageFinished` (o guard) - e so depois
+ * disso que o flag `__webtvListenersActive` fica ligado. Ate la, ninguem
+ * esta escutando no bus: o evento se perde.
+ *
+ * Para o `channel:clicked` isso e fatal. Sem ele o Kotlin nao sabe qual
+ * canal esta aberto (`activeChannelId` fica `null`) e, no
+ * `onPageFinished` da pagina do canal, ele **nao injeta nenhum script**:
+ *
+ * ```kotlin
+ * if (activeChannelId != null) { ... injectChannelScripts(url) ... }
+ * ```
+ *
+ * O script do player simples - que e quem trata o "Back" do controle
+ * remoto na pagina do canal - nunca entra. Sem ele, o WebView consome a
+ * tecla e o `onBackPressed` do Kotlin nunca e chamado: o usuario fica
+ * **preso no canal** e so sai forcando a parada do app.
+ *
+ * O mesmo vale para o `scripts:loaded` (sem ele o Kotlin nem indexa o
+ * script do player) e para o `navigated:home` (sem ele o Kotlin nao
+ * reseta o estado de fechamento - ver `useBridge.ts`).
+ *
+ * ## Como a garantia e feita
+ *
+ * - **guard ja assinou**: o proprio guard encaminha o evento do bus. O
+ *   bridge nao e chamado (evita entrega duplicada).
+ * - **guard ainda nao assinou**: o evento vai **direto pelo bridge**
+ *   (`notifyBridge`), que existe desde o inicio da pagina (e injetado
+ *   pelo `addJavascriptInterface` do Kotlin).
+ *
+ * ## CUIDADO com laco
+ *
+ * Nao use isto dentro de um listener de `player:closed`: o Kotlin
+ * re-emite esse evento. O uso certo e na acao do usuario (abrir/fechar
+ * canal) e na volta para a grade.
+ */
+export function emitGuaranteed<T extends EventType>(
+  type: T,
+  payload: EventPayloads[T],
+): void {
+  eventBus.emit(type, payload)
+
+  // O guard do Kotlin ja assinou: ele encaminha o evento do bus.
+  // Entregar de novo pelo bridge duplicaria o evento.
+  if (isBridgeReady()) return
+
+  // O guard ainda nao assinou: o evento se perderia. O bridge direto
+  // garante a entrega - e o metodo existe desde o inicio da pagina.
+  notifyBridge(type, payload)
+}

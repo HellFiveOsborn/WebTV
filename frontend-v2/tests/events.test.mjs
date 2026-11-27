@@ -107,8 +107,15 @@ function makeWindow() {
 }
 
 const mod = await loadModule()
-const { EventBus, bridgeMethodFor, installEventBus, notifyBridge, emitWhenBridgeReady, isBridgeReady } =
-  mod
+const {
+  EventBus,
+  bridgeMethodFor,
+  installEventBus,
+  notifyBridge,
+  emitWhenBridgeReady,
+  isBridgeReady,
+  emitGuaranteed,
+} = mod
 
 /* ------------------------------------------------------------------ *
  * bridgeMethodFor
@@ -450,6 +457,92 @@ test('notifyBridge devolve false sem bridge ou sem metodo', () => {
   globalThis.window = win
   try {
     assert.equal(notifyBridge('evento:inexistente', {}), false)
+  } finally {
+    globalThis.window = original
+  }
+})
+
+/* ------------------------------------------------------------------ *
+ * emitGuaranteed
+ * ------------------------------------------------------------------ */
+
+test('emitGuaranteed entrega o evento no bus E no bridge (guard ainda nao assinou)', () => {
+  // Sem o guard do Kotlin assinado, o evento do bus se perde: e o que
+  // deixava o `channel:clicked` perdido - e o usuario preso no canal.
+  const { win, bridgeCalls } = makeWindow()
+  const original = globalThis.window
+  globalThis.window = win
+
+  try {
+    win.__webtvListenersActive = false
+    installEventBus()
+
+    let received = null
+    window.WebTV.events.on('channel:clicked', p => {
+      received = p
+    })
+
+    emitGuaranteed('channel:clicked', {
+      id: '7-sbt',
+      name: 'SBT',
+      type: 'redirect',
+    })
+
+    // O bus recebeu (o site e o historico da v2 ficam completos).
+    assert.ok(received, 'o evento precisa sair no bus')
+    assert.equal(received.id, '7-sbt')
+
+    // E o bridge recebeu direto (o Kotlin nao pode perder o evento).
+    assert.equal(bridgeCalls.length, 1)
+    assert.equal(bridgeCalls[0].method, 'onChannelClicked')
+    assert.equal(bridgeCalls[0].payload.id, '7-sbt')
+    assert.equal(bridgeCalls[0].payload.type, 'redirect')
+  } finally {
+    globalThis.window = original
+  }
+})
+
+test('emitGuaranteed NAO chama o bridge quando o guard ja assinou', () => {
+  // Com o guard ativo, ele encaminha o evento do bus. Chamar o bridge
+  // de novo entregaria o evento duas vezes ao Kotlin.
+  const { win, bridgeCalls } = makeWindow()
+  const original = globalThis.window
+  globalThis.window = win
+
+  try {
+    win.__webtvListenersActive = true
+    installEventBus()
+
+    let received = null
+    window.WebTV.events.on('navigated:home', p => {
+      received = p
+    })
+
+    emitGuaranteed('navigated:home', { timestamp: 42 })
+
+    assert.ok(received, 'o evento precisa sair no bus')
+    assert.equal(received.timestamp, 42)
+    assert.equal(bridgeCalls.length, 0, 'o guard ja encaminha: nao pode duplicar')
+  } finally {
+    globalThis.window = original
+  }
+})
+
+test('emitGuaranteed funciona sem o app Kotlin (navegador)', () => {
+  const { win } = makeWindow()
+  const original = globalThis.window
+  globalThis.window = { ...win, WebTVBridge: undefined }
+
+  try {
+    installEventBus()
+
+    let received = null
+    window.WebTV.events.on('navigated:home', p => {
+      received = p
+    })
+
+    assert.doesNotThrow(() => emitGuaranteed('navigated:home', { timestamp: 1 }))
+    assert.ok(received, 'sem o app Kotlin, o evento sai no bus')
   } finally {
     globalThis.window = original
   }

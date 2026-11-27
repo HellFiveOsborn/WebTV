@@ -241,8 +241,84 @@ async function cenarioKotlinPrimeiro() {
   await page.close()
 }
 
+/**
+ * Cenario 3: o clique acontece ANTES do guard assinar.
+ *
+ * O guard do Kotlin so assina os eventos no `onPageFinished` - ate la,
+ * um evento emitido pela v2 se perde. Com o `channel:clicked` perdido o
+ * Kotlin nao tem `activeChannelId` e nao injeta nenhum script na pagina
+ * do canal (e sem o script do player simples o "Back" nao tem quem
+ * trate: o usuario fica preso no canal).
+ *
+ * A v2 usa `emitGuaranteed`: quando o guard ainda nao assinou, o evento
+ * vai direto pelo bridge (que existe desde o inicio da pagina).
+ */
+async function cenarioGuardNaoAssinou() {
+  const page = await browser.contexts()[0].newPage()
+  await page.setViewportSize({ width: 1400, height: 900 })
+
+  await page.addInitScript(() => {
+    window.__kotlinCalls = []
+    const record = name => payload => {
+      window.__kotlinCalls.push({ name, payload: JSON.parse(payload) })
+    }
+    // O `addJavascriptInterface` do Kotlin: existe desde o inicio da
+    // pagina, mesmo sem o guard instalado.
+    window.WebTVBridge = {
+      onAppLoaded: record('onAppLoaded'),
+      onChannelClicked: record('onChannelClicked'),
+      onPlayerOpened: record('onPlayerOpened'),
+      onPlayerClosed: record('onPlayerClosed'),
+      onChannelClosed: record('onChannelClosed'),
+      onSearchChanged: record('onSearchChanged'),
+      onCategoryChanged: record('onCategoryChanged'),
+      onNavigatedHome: record('onNavigatedHome'),
+      onScriptsPreloaded: record('onScriptsPreloaded'),
+      onScriptsLoaded: record('onScriptsLoaded'),
+      onScriptRetrieved: record('onScriptRetrieved'),
+      onFocusChanged: record('onFocusChanged'),
+    }
+    // SEM guard: `__webtvListenersActive` nunca fica ligado.
+  })
+
+  await page.goto('http://localhost:3001/WebTV/v2/', { waitUntil: 'domcontentloaded' })
+  await page.waitForSelector('.top-body', { timeout: 30000 })
+  await page.waitForTimeout(1200)
+
+  // A grade carregou: o Kotlin precisa saber (e o que reseta o flag
+  // `closeNavigationScheduled`, que trava o proximo fechamento).
+  const home = await page.evaluate(() =>
+    window.__kotlinCalls.find(c => c.name === 'onNavigatedHome'),
+  )
+  check('C3: navigated:home chegou ao Kotlin sem o guard', !!home)
+
+  // O clique ANTES do guard: o channel:clicked nao pode se perder.
+  await page.locator('.card').first().click()
+  await page.waitForTimeout(700)
+
+  const clicked = await page.evaluate(() =>
+    window.__kotlinCalls.find(c => c.name === 'onChannelClicked'),
+  )
+  check('C3: channel:clicked chegou ao Kotlin sem o guard', !!clicked)
+  if (clicked) {
+    check('C3: id no nivel raiz', typeof clicked.payload.id === 'string')
+    check('C3: name no nivel raiz', typeof clicked.payload.name === 'string')
+    check('C3: type no nivel raiz', typeof clicked.payload.type === 'string')
+  }
+
+  // E o `scripts:loaded` tambem (sem ele o Kotlin nao indexa o script
+  // do player - que e quem trata o "Back" na pagina do canal).
+  const scripts = await page.evaluate(() =>
+    window.__kotlinCalls.find(c => c.name === 'onScriptsLoaded'),
+  )
+  check('C3: scripts:loaded chegou ao Kotlin sem o guard', !!scripts)
+
+  await page.close()
+}
+
 await cenarioV2Primeiro()
 await cenarioKotlinPrimeiro()
+await cenarioGuardNaoAssinou()
 
 console.log(failed === 0 ? '\nOK: as duas ordens de carregamento funcionam' : `\nFALHAS: ${failed}`)
 await browser.close()
