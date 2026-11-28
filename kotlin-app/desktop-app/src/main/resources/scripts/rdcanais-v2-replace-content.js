@@ -1,0 +1,1919 @@
+/**
+ * WebTV — rdcanais.cc / embedzaum.st (v2)
+ *
+ * Substitui o player pesado (Clappr + p2p-media-loader) por um <video>
+ * único controlado por Hls.js.
+ *
+ * ## Por que este script é diferente do rdcanais-replace-content.js
+ *
+ * O catálogo v2 abre `https://rdcanais.cc/<slug>` (ou `embedzaum.st/<slug>`),
+ * que NÃO contém o stream: a página cria um iframe para
+ * `https://temperosdatia.site/tv/<slug>.html` (ou
+ * `https://mastruzcomleite.site/play/c_<hash>.html`).
+ *
+ * O HTML do player só é servido quando a requisição vem do parent
+ * (`Referer: https://rdcanais.cc/` + `Sec-Fetch-Dest: iframe`). Um
+ * top-level load recebe 403. Além disso, o iframe é cross-origin: o
+ * script injetado no parent não consegue ler `#player[data-c]`.
+ *
+ * Por isso o script roda em DOIS lugares:
+ *
+ *   1. Parent (`rdcanais.cc` / `embedzaum.st`), injetado pelo app no
+ *      `onPageFinished`: encontra o iframe do player, deixa-o fullscreen,
+ *      retransmite os eventos do iframe para o app e expõe
+ *      `window.WebTV.player.*` como proxy.
+ *
+ *   2. Iframe do player (`temperosdatia.site` / `mastruzcomleite.site`),
+ *      injetado pelo app em DOCUMENT-START via
+ *      `WebViewCompat.addDocumentStartJavaScript`: captura o `data-c`
+ *      ANTES do script deferred do player removê-lo, remove os scripts
+ *      do player (Clappr/P2P) e monta o Hls.js no lugar.
+ *
+ * O `data-c` é: string reversa -> base64 -> JSON, com um offset de 0..8
+ * caracteres antes do JSON. O JSON tem `u` (URLs do m3u8), `s`, `t`,
+ * `a` (hosts autorizados) e `tr` (trackers).
+ *
+ * ## Contrato
+ *
+ * - Eventos: `player:ready`, `player:loaded`, `player:play`, `player:pause`,
+ *   `player:timeupdate`, `player:volume:changed`, `player:error`, etc.
+ * - API: `window.WebTV.player.{play,pause,stop,seek,rewind,forward,
+ *   volumeUp,volumeDown,mute,unmute,fullscreen,getStatus,reload,quality}`
+ * - Nada de `eval`, `new Function` ou `document.write`.
+ */
+(function () {
+  'use strict';
+
+  console.log('[WebTV rdcanais v2] SCRIPT START hostname=' + location.hostname + ' href=' + location.href);
+
+  var SCRIPT_VERSION = '2.1.0';
+  var MARKER = '__webtv_rdcanais_v2';
+  var VIDEO_ID = 'webtv-rdcanais-video';
+  var CAPTURE_TIMEOUT_MS = 20000;
+  /**
+   * Janela de espera do player legado em host desconhecido.
+   *
+   * O player legítimo (`#player[data-c]`) aparece logo no início do
+   * parse. 15s é folgado: se não aparecer, a página não é o player
+   * legado e o script fica em silêncio.
+   */
+  var LEGACY_WATCH_TIMEOUT_MS = 15000;
+
+  function log() {
+    var args = Array.prototype.slice.call(arguments);
+    args.unshift('[WebTV rdcanais v2]');
+    console.log.apply(console, args);
+  }
+  var IFRAME_TIMEOUT_MS = 20000;
+  var HLS_CDNS = [
+    'https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js',
+    'https://unpkg.com/hls.js@1.5.13/dist/hls.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js'
+  ];
+
+  /**
+   * Hosts do player legado (iframe com `#player[data-c]`).
+   *
+   * ## Atenção: o rdcanais ROTACIONA esse domínio
+   *
+   * Além destes dois, o site usa hosts como `queijoquente.click`. Por isso
+   * a lista **não** é a única forma de reconhecer o player: o branch do
+   * player também é ativado pela **assinatura no DOM** (`#player[data-c]`),
+   * que é estável entre as rotações. Ver `watchLegacyPlayer()`.
+   */
+  var PLAYER_HOSTS = {
+    'temperosdatia.site': true,
+    'mastruzcomleite.site': true
+  };
+
+  /**
+   * Hosts de anúncio/redirecionamento.
+   *
+   * O parent (`rdcanais.cc`) embute o player **e** iframes de anúncio
+   * (ex.: `#lt_3p_3825`). Eles nunca são o player - e, como o host do
+   * player rotaciona, eles são differentiated pela área: o player ocupa
+   * a tela inteira e o banner de anúncio é pequeno.
+   */
+  var AD_HOSTS = {
+    'ay267.com': true,
+    'www.ay267.com': true,
+    'pyppo.com': true,
+    'www.pyppo.com': true,
+    'gfdkgdfkg.space': true,
+    'www.gfdkgdfkg.space': true,
+    'deo.shopeemobile.com': true
+  };
+
+  var PARENT_HOSTS = {
+    'rdcanais.cc': true,
+    'embedzaum.st': true,
+    'www.rdcanais.cc': true,
+    'www.embedzaum.st': true,
+    // Domínios de redirecionamento de anúncio (intercepta antes do landing)
+    'ay267.com': true,
+    'www.ay267.com': true,
+    'pyppo.com': true,
+    'www.pyppo.com': true,
+    'gfdkgdfkg.space': true,
+    'www.gfdkgdfkg.space': true,
+    'deo.shopeemobile.com': true
+  };
+
+  // ─── Helpers comuns ──────────────────────────────────────────────
+
+  function log() {
+    try {
+      var args = Array.prototype.slice.call(arguments);
+      args.unshift('[WebTV rdcanais v2]');
+      console.log.apply(console, args);
+    } catch (e) {}
+  }
+
+  function now() {
+    return Date.now();
+  }
+
+  function hostOf(url) {
+    try {
+      return new URL(url, location.href).hostname.replace(/^www\./i, '').toLowerCase();
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /**
+   * Decodifica o `data-c`: reverso -> base64 -> JSON.
+   *
+   * O site varia o offset (0..8) e o conteúdo é UTF-8. Tentamos todos
+   * os offsets e ficamos com o primeiro JSON que tenha `u[]`.
+   */
+  function decodeDataC(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    var rev = raw.split('').reverse().join('');
+    for (var off = 0; off <= 8; off++) {
+      try {
+        var bin = atob(rev.slice(off));
+        var text;
+        if (typeof TextDecoder !== 'undefined') {
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          text = new TextDecoder('utf-8').decode(bytes);
+        } else {
+          text = decodeURIComponent(escape(bin));
+        }
+        var start = text.indexOf('{');
+        if (start < 0) continue;
+        var end = text.lastIndexOf('}');
+        if (end <= start) continue;
+        var json = JSON.parse(text.slice(start, end + 1));
+        if (json && json.u && json.u.length) return json;
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  function isLive(video) {
+    if (!video) return true;
+    var d = video.duration;
+    return !d || !isFinite(d) || d === Infinity || d > 86400;
+  }
+
+  function getHlsConfig() {
+    // Config otimizada para Android TV 1.5 GB RAM (AGENTS.md).
+    return {
+      enableWorker: true,
+      lowLatencyMode: false,
+      backBufferLength: 30,
+      maxBufferLength: 20,
+      maxMaxBufferLength: 60,
+      maxBufferSize: 30 * 1000 * 1000,
+      liveSyncDurationCount: 3,
+      liveMaxLatencyDurationCount: 6,
+      capLevelToPlayerSize: true,
+      startLevel: -1,
+      fragLoadingMaxRetry: 3,
+      levelLoadingMaxRetry: 3,
+      manifestLoadingMaxRetry: 3,
+      abrEwmaDefaultEstimate: 5000000,
+      abrBandwidthFactor: 0.7,
+      enableSoftwareAES: false
+    };
+  }
+
+  function loadScriptOnce(url, timeoutMs, done) {
+    var finished = false;
+    var script = document.createElement('script');
+    var timer = setTimeout(function () {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      done(false);
+    }, timeoutMs);
+
+    function cleanup() {
+      clearTimeout(timer);
+      script.onload = null;
+      script.onerror = null;
+    }
+
+    script.src = url;
+    script.async = true;
+    script.setAttribute('data-webtv-keep', '1');
+    script.onload = function () {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      done(true);
+    };
+    script.onerror = function () {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      try {
+        if (script.parentNode) script.parentNode.removeChild(script);
+      } catch (e) {}
+      done(false);
+    };
+    (document.head || document.documentElement).appendChild(script);
+  }
+
+  function createHlsLoader() {
+    var HlsCtor = null;
+    return function loadHls(done) {
+      if (HlsCtor) {
+        done(HlsCtor);
+        return;
+      }
+      if (window.Hls) {
+        HlsCtor = window.Hls;
+        done(HlsCtor);
+        return;
+      }
+      var index = 0;
+      function next() {
+        if (index >= HLS_CDNS.length) {
+          done(null);
+          return;
+        }
+        var url = HLS_CDNS[index++];
+        loadScriptOnce(url, 12000, function (ok) {
+          if (ok && window.Hls) {
+            HlsCtor = window.Hls;
+            done(HlsCtor);
+          } else {
+            next();
+          }
+        });
+      }
+      next();
+    };
+  }
+
+  function throttle(fn, ms) {
+    var last = 0;
+    var timer = null;
+    return function () {
+      var self = this;
+      var args = arguments;
+      var t = now();
+      if (t - last >= ms) {
+        last = t;
+        fn.apply(self, args);
+      } else {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          last = now();
+          fn.apply(self, args);
+        }, ms - (t - last));
+      }
+    };
+  }
+
+  /**
+   * Executa `fn` quando o documento estiver pronto.
+   *
+   * Compartilhado entre os dois branches (parent e player): no
+   * document-start o `documentElement` pode ainda nao existir, e varias
+   * operacoes do parent (instalar o click shield, por exemplo) dependem
+   * dele.
+   */
+  function whenDocumentReady(fn) {
+    var called = false;
+    function run() {
+      if (called) return;
+      called = true;
+      fn();
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', run, { once: true });
+      // Segurança: se o DOMContentLoaded não vier (documento trocado
+      // no meio do parse), monta de qualquer forma.
+      setTimeout(run, 3000);
+    } else {
+      run();
+    }
+  }
+
+  // ─── Áudio: persistência + proteção contra re-mute ────────────────
+  // Roda nos dois lados (parent e iframe). No iframe o sessionStorage é
+  // do host do player, então o unlock é independente do parent.
+
+  try {
+    if (sessionStorage.getItem('webtv_audio_unlocked')) window._webtvAudioUnlocked = true;
+  } catch (e) {}
+
+  try {
+    var mutedDesc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'muted');
+    if (mutedDesc && mutedDesc.set && !window.__webtv_muted_hook) {
+      window.__webtv_muted_hook = true;
+      var origMutedSet = mutedDesc.set;
+      Object.defineProperty(HTMLMediaElement.prototype, 'muted', {
+        get: mutedDesc.get,
+        set: function (value) {
+          if (window._webtvAudioUnlocked && value === true && !window._webtvRemoteMute) return;
+          origMutedSet.call(this, value);
+        }
+      });
+    }
+  } catch (e) {}
+
+  // ─────────────────────────────────────────────────────────────────
+  // PLAYER (iframe do host do player, document-start)
+  // ─────────────────────────────────────────────────────────────────
+
+  function startPlayer() {
+    var markerKey = MARKER + '_v' + SCRIPT_VERSION;
+    if (window[markerKey]) return;
+    for (var k in window) {
+      if (k.indexOf(MARKER + '_v') === 0 && k !== markerKey) {
+        try { delete window[k]; } catch (e) {}
+      }
+    }
+    window[markerKey] = SCRIPT_VERSION;
+    // Marcador **sem versao**: e o que o contrato publico (e o teste de
+    // integracao) consulta. O com versao existe para uma versao nova
+    // poder substituir a antiga sem deixar estado antigo para tras.
+    window[MARKER] = SCRIPT_VERSION;
+
+    var state = {
+      raw: null,
+      json: null,
+      urls: [],
+      sourceIndex: 0,
+      video: null,
+      hls: null,
+      ready: false,
+      reloaded: false,
+      destroyed: false,
+      captureObserver: null,
+      captureTimer: null,
+      captureDeadline: null,
+      statusTimer: null,
+      playerAdObserver: null,
+      infoTimer: null
+    };
+
+    var loadHls = createHlsLoader();
+
+    function postPlayerEvent(name, payload) {
+      var message = {
+        source: 'webtv',
+        type: 'event',
+        name: name,
+        payload: payload || {},
+        timestamp: now()
+      };
+      try {
+        if (window.parent && window.parent !== window) window.parent.postMessage(message, '*');
+      } catch (e) {}
+      try {
+        window.dispatchEvent(new CustomEvent('webtv:event', { detail: message }));
+      } catch (e) {}
+      try {
+        if (window.WebTV && window.WebTV.events && window.WebTV.events.emit) {
+          window.WebTV.events.emit(name, payload);
+        }
+      } catch (e) {}
+    }
+
+    function respond(id, result) {
+      if (!id) return;
+      try {
+        window.parent.postMessage(
+          { source: 'webtv', type: 'response', id: id, result: result },
+          '*'
+        );
+      } catch (e) {}
+    }
+
+    function setStatus(message) {
+      var el = document.getElementById('webtv-rdcanais-status');
+      if (!el) return;
+      el.textContent = message || '';
+      el.style.opacity = message ? '1' : '0';
+      if (state.statusTimer) clearTimeout(state.statusTimer);
+      if (message) {
+        state.statusTimer = setTimeout(function () {
+          if (el.textContent === message) {
+            el.textContent = '';
+            el.style.opacity = '0';
+          }
+        }, 3500);
+      }
+    }
+
+    function showFatal(message) {
+      var overlay = document.getElementById('webtv-rdcanais-error');
+      var msg = document.getElementById('webtv-rdcanais-error-msg');
+      if (msg) msg.textContent = message || 'Stream indisponível';
+      if (overlay) overlay.style.display = 'flex';
+    }
+
+    function hideError() {
+      var overlay = document.getElementById('webtv-rdcanais-error');
+      if (overlay) overlay.style.display = 'none';
+    }
+
+    function showTap() {
+      var tap = document.getElementById('webtv-rdcanais-tap');
+      if (tap) tap.style.display = 'flex';
+    }
+
+    function hideTap() {
+      var tap = document.getElementById('webtv-rdcanais-tap');
+      if (tap) tap.style.display = 'none';
+    }
+
+    function installPlayerClickShield() {
+      // REMOVIDO: o shield interceptava cliques no vídeo (z-index 2147483647 > video)
+      // Causava tela cinza. Confiamos no MutationObserver (playerAdObserver) que
+      // remove overlays com z-index alto.
+      log('player click shield skipped (removed to avoid video interception)');
+    }
+
+    function unlockAudio() {
+      try {
+        sessionStorage.setItem('webtv_audio_unlocked', '1');
+      } catch (e) {}
+      window._webtvAudioUnlocked = true;
+      var video = state.video;
+      if (!video) return;
+      try {
+        video.muted = false;
+      } catch (e) {}
+      if (!video.volume) video.volume = 1;
+      var promise = video.play();
+      if (promise && promise.catch) promise.catch(function () { showTap(); });
+      hideTap();
+    }
+
+    function tryPlay() {
+      var video = state.video;
+      if (!video) return;
+      var promise = video.play();
+      if (promise && promise.catch) {
+        promise.catch(function (error) {
+          log('play rejected', error && error.name);
+          if (error && error.name === 'NotAllowedError') {
+            try {
+              window._webtvRemoteMute = true;
+              video.muted = true;
+              window._webtvRemoteMute = false;
+            } catch (e) {}
+            var mutedPromise = video.play();
+            if (mutedPromise && mutedPromise.catch) {
+              mutedPromise.catch(function () { showTap(); });
+            }
+          }
+          showTap();
+        });
+      }
+    }
+
+    function getQualityLevels() {
+      var hls = state.hls;
+      if (!hls || !hls.levels) return [{ index: 0, label: 'Auto', height: 0, width: 0, bitrate: 0 }];
+      var out = [{ index: 0, label: 'Auto', height: 0, width: 0, bitrate: 0 }];
+      for (var i = 0; i < hls.levels.length; i++) {
+        var level = hls.levels[i];
+        out.push({
+          index: i + 1,
+          label: level.height ? level.height + 'p' : Math.round((level.bitrate || 0) / 1000) + 'k',
+          height: level.height || 0,
+          width: level.width || 0,
+          bitrate: level.bitrate || 0
+        });
+      }
+      return out;
+    }
+
+    function getStatus() {
+      var video = state.video || document.getElementById(VIDEO_ID);
+      var hls = state.hls;
+      var current = 0;
+      if (hls && hls.currentLevel !== undefined) {
+        current = hls.currentLevel === -1 ? 0 : hls.currentLevel + 1;
+      }
+      if (!video) {
+        return {
+          found: false,
+          ready: false,
+          quality: { current: current, levels: getQualityLevels() }
+        };
+      }
+      return {
+        found: true,
+        ready: state.ready,
+        paused: video.paused,
+        muted: video.muted,
+        volume: video.volume,
+        currentTime: video.currentTime,
+        duration: video.duration || 0,
+        buffered:
+          video.buffered && video.buffered.length
+            ? video.buffered.end(video.buffered.length - 1)
+            : 0,
+        src: video.currentSrc || '',
+        url: state.urls[state.sourceIndex] || '',
+        sourceIndex: state.sourceIndex,
+        isLive: isLive(video),
+        quality: { current: current, levels: getQualityLevels() },
+        playerHost: location.hostname,
+        channel: state.json ? { slug: state.json.t || '', source: state.json.s || '' } : null
+      };
+    }
+
+    function destroyHls() {
+      if (state.hls) {
+        try {
+          state.hls.destroy();
+        } catch (e) {}
+        state.hls = null;
+      }
+    }
+
+    function bindVideoEvents(video) {
+      if (!video || video.__webtvBound) return;
+      video.__webtvBound = true;
+
+      video.addEventListener('play', function () {
+        hideTap();
+        postPlayerEvent('player:play', {
+          currentTime: video.currentTime,
+          duration: video.duration || 0,
+          isLive: isLive(video)
+        });
+      });
+
+      video.addEventListener('pause', function () {
+        if (video.ended) return;
+        postPlayerEvent('player:pause', {
+          currentTime: video.currentTime,
+          duration: video.duration || 0
+        });
+      });
+
+      video.addEventListener('volumechange', function () {
+        postPlayerEvent('player:volume:changed', {
+          volume: video.volume,
+          muted: video.muted
+        });
+      });
+
+      video.addEventListener(
+        'timeupdate',
+        throttle(function () {
+          postPlayerEvent('player:timeupdate', {
+            currentTime: video.currentTime,
+            duration: video.duration || 0
+          });
+        }, 250)
+      );
+
+      video.addEventListener('loadedmetadata', function () {
+        postPlayerEvent('player:loadedmetadata', {
+          currentTime: video.currentTime,
+          duration: video.duration || 0,
+          isLive: isLive(video)
+        });
+      });
+
+      video.addEventListener('waiting', function () {
+        postPlayerEvent('player:buffering', { currentTime: video.currentTime });
+      });
+
+      video.addEventListener('playing', function () {
+        postPlayerEvent('player:playing', {
+          currentTime: video.currentTime,
+          duration: video.duration || 0
+        });
+      });
+
+      video.addEventListener('ended', function () {
+        postPlayerEvent('player:ended', { currentTime: video.currentTime });
+      });
+
+      video.addEventListener('error', function () {
+        var code = video.error ? video.error.code : 0;
+        postPlayerEvent('player:error', {
+          message: 'video error',
+          code: code,
+          url: state.urls[state.sourceIndex] || ''
+        });
+      });
+    }
+
+    function startPlayback(url) {
+      if (!url) {
+        showFatal('Stream não encontrado.');
+        return;
+      }
+      var video = state.video || document.getElementById(VIDEO_ID);
+      if (!video) {
+        showFatal('Player não inicializado.');
+        return;
+      }
+
+      destroyHls();
+      hideError();
+      setStatus('conectando...');
+
+      loadHls(function (Hls) {
+        if (!Hls) {
+          showFatal('Falha ao carregar Hls.js.');
+          postPlayerEvent('player:error', { message: 'hls.js load failed' });
+          return;
+        }
+
+        if (!Hls.isSupported()) {
+          // Fallback nativo (não funciona no Chromium desktop, mas alguns
+          // WebViews antigos com HLS nativo podem aproveitar).
+          video.src = url;
+          video.addEventListener('loadedmetadata', function () { tryPlay(); });
+          postPlayerEvent('player:loaded', {
+            url: url,
+            isLive: true,
+            source: 'native'
+          });
+          return;
+        }
+
+        var hls = new Hls(getHlsConfig());
+        state.hls = hls;
+
+        hls.on(Hls.Events.MANIFEST_PARSED, function () {
+          state.ready = true;
+          hideError();
+          // Badge LIVE removido - usar overlay de info do canal
+          postPlayerEvent('player:loaded', {
+            url: url,
+            isLive: true,
+            source: 'hls.js',
+            sourceIndex: state.sourceIndex
+          });
+          postPlayerEvent('player:ready', getStatus());
+          tryPlay();
+        });
+
+        hls.on(Hls.Events.LEVEL_LOADED, function (_event, data) {
+          // Badge LIVE removido - usar overlay de info do canal
+          if (data && data.details && data.details.live) { /* live confirmado */ }
+        });
+
+        hls.on(Hls.Events.ERROR, function (_event, data) {
+          if (!data || !data.fatal) return;
+          var details = data.details || '';
+
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+            // Token expirado / CDN recusou: tenta a URL fallback e,
+            // se não houver, recarrega o iframe (o request de reload
+            // vai como iframe, com Referer do parent, e renova o token).
+            if (/manifest|level/i.test(details)) {
+              if (state.sourceIndex + 1 < state.urls.length) {
+                state.sourceIndex++;
+                log('trying fallback source', state.sourceIndex);
+                startPlayback(state.urls[state.sourceIndex]);
+                return;
+              }
+              if (!state.reloaded) {
+                state.reloaded = true;
+                setStatus('renovando sessão...');
+                log('reloading iframe to renew token');
+                setTimeout(function () {
+                  try {
+                    location.reload();
+                  } catch (e) {}
+                }, 800);
+                return;
+              }
+            }
+            setStatus('reconectando...');
+            try {
+              hls.startLoad();
+            } catch (e) {}
+          } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+            setStatus('recuperando vídeo...');
+            try {
+              hls.recoverMediaError();
+            } catch (e) {}
+          } else {
+            showFatal('Stream indisponível (' + (details || data.type) + ').');
+            postPlayerEvent('player:error', {
+              message: details || data.type,
+              code: data.type,
+              url: url
+            });
+          }
+        });
+
+        hls.loadSource(url);
+        hls.attachMedia(video);
+      });
+    }
+
+    function buildPlayer() {
+      if (state.destroyed) return;
+      var json = state.json;
+      if (!json || !state.urls.length) {
+        showFatal('Stream não encontrado.');
+        return;
+      }
+
+      var css = [
+        'html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}',
+        '#' + VIDEO_ID + '{position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#000}',
+        '#webtv-rdcanais-status{position:fixed;left:16px;bottom:16px;z-index:2147483645;color:#fff;',
+        'font:14px/1.4 sans-serif;background:rgba(0,0,0,.55);padding:6px 10px;border-radius:6px;',
+        'pointer-events:none;opacity:0;transition:opacity .2s}',
+        '#webtv-rdcanais-tap{position:fixed;inset:0;z-index:2147483646;display:none;align-items:center;',
+        'justify-content:center;background:rgba(0,0,0,.55);color:#fff;font:18px/1.4 sans-serif;cursor:pointer}',
+        '#webtv-rdcanais-error{position:fixed;inset:0;z-index:2147483647;display:none;flex-direction:column;',
+        'align-items:center;justify-content:center;gap:12px;background:#000;color:#fff;',
+        'font:16px/1.5 sans-serif;text-align:center;padding:24px}',
+        '#webtv-rdcanais-error button{font:16px sans-serif;padding:10px 18px;border:0;',
+        'border-radius:8px;background:#2563eb;color:#fff;cursor:pointer}',
+        '#webtv-rdcanais-info{position:fixed;left:24px;bottom:100px;z-index:2147483645;display:none;',
+        'flex-direction:column;align-items:flex-start;gap:8px;background:rgba(0,0,0,.7);',
+        'padding:16px 20px;border-radius:12px;color:#fff;font:14px/1.5 sans-serif;',
+        'max-width:90vw;box-shadow:0 8px 32px rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.1)}',
+        '#webtv-rdcanais-info-logo{width:48px;height:48px;border-radius:8px;object-fit:cover}',
+        '#webtv-rdcanais-info-title{font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '#webtv-rdcanais-info-time{font-size:13px;opacity:.8;font-variant-numeric:tabular-nums}',
+        '#webtv-rdcanais-info.ch{opacity:1;animation:fadeIn .2s ease-out}',
+        '@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}'
+      ].join('');
+
+      document.documentElement.innerHTML =
+        '<head><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">' +
+        '<style>' + css + '</style></head><body>' +
+        '<video id="' + VIDEO_ID + '" autoplay playsinline preload="auto"></video>' +
+        '<div id="webtv-rdcanais-status"></div>' +
+        '<div id="webtv-rdcanais-tap">Toque para iniciar o áudio</div>' +
+        '<div id="webtv-rdcanais-info"><img id="webtv-rdcanais-info-logo" src="" alt="">' +
+        '<div id="webtv-rdcanais-info-title"></div><div id="webtv-rdcanais-info-time"></div></div>' +
+        '<div id="webtv-rdcanais-error"><div id="webtv-rdcanais-error-msg"></div>' +
+        '<button id="webtv-rdcanais-retry">Tentar novamente</button></div>' +
+        '</body>';
+
+      state.video = document.getElementById(VIDEO_ID);
+      bindVideoEvents(state.video);
+
+      var tap = document.getElementById('webtv-rdcanais-tap');
+      if (tap) tap.addEventListener('click', unlockAudio);
+
+      var retry = document.getElementById('webtv-rdcanais-retry');
+      if (retry) {
+        retry.addEventListener('click', function () {
+          hideError();
+          startPlayback(state.urls[state.sourceIndex]);
+        });
+      }
+
+      // Overlay de info do canal (logo, título, horário)
+      var infoEl = document.getElementById('webtv-rdcanais-info');
+      var infoLogo = document.getElementById('webtv-rdcanais-info-logo');
+      var infoTitle = document.getElementById('webtv-rdcanais-info-title');
+      var infoTime = document.getElementById('webtv-rdcanais-info-time');
+
+      function showChannelInfo() {
+        if (!infoEl) return;
+        // Preenche dados do canal do state.json (vindo do data-c)
+        if (state.json) {
+          var logo = state.json.l || '';  // logo URL
+          var title = state.json.t || state.json.n || 'Canal';  // título
+          if (logo) infoLogo.src = logo;
+          infoTitle.textContent = title;
+        }
+        // Horário atual
+        var now = new Date();
+        infoTime.textContent = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+        infoEl.classList.add('ch');
+        if (state.infoTimer) clearTimeout(state.infoTimer);
+        state.infoTimer = setTimeout(function () {
+          if (infoEl) infoEl.classList.remove('ch');
+        }, 4000);
+      }
+
+      function hideChannelInfo() {
+        if (!infoEl) return;
+        infoEl.classList.remove('ch');
+        if (state.infoTimer) clearTimeout(state.infoTimer);
+      }
+
+      // Mostra info no click/touch no vídeo
+      if (state.video) {
+        state.video.addEventListener('click', showChannelInfo);
+        state.video.addEventListener('touchstart', showChannelInfo);
+      }
+      // Tecla OK/Enter (controle remoto)
+      window.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.keyCode === 13 || e.key === ' ') {
+          e.preventDefault();
+          showChannelInfo();
+        }
+      });
+
+      startPlayback(state.urls[state.sourceIndex]);
+
+      // Click shield no player branch — intercepta cliques que poderiam
+      // vazar para overlays de anúncio injetados pelo site
+      installPlayerClickShield();
+
+      // Proteção contínua contra overlays de anúncio DENTRO do iframe do player
+      try {
+        state.playerAdObserver = new MutationObserver(function (mutations) {
+          if (!document.body) return;
+          var kids = document.body.children;
+          for (var i = kids.length - 1; i >= 0; i--) {
+            var el = kids[i];
+            // Não remove nossos elementos
+            var id = el.id || '';
+            if (id.indexOf('webtv-rdcanais') === 0) continue;
+            try {
+              var cs = getComputedStyle(el);
+              var z = parseInt(cs.zIndex, 10);
+              if (!isNaN(z) && z >= 2147483645) {
+                el.parentNode.removeChild(el);
+                log('player: removed high-z ad overlay', el.tagName, '#' + id, 'z=' + z);
+              }
+            } catch (e) {}
+          }
+        });
+        state.playerAdObserver.observe(document.body, { childList: true, subtree: true });
+      } catch (e) {}
+    }
+
+    function killPlayerScripts() {
+      var scripts = document.querySelectorAll('script[src]');
+      for (var i = 0; i < scripts.length; i++) {
+        var script = scripts[i];
+        if (script.getAttribute('data-webtv-keep') === '1') continue;
+        try {
+          if (script.parentNode) script.parentNode.removeChild(script);
+        } catch (e) {}
+      }
+    }
+
+    function cleanupCapture() {
+      if (state.captureObserver) {
+        try {
+          state.captureObserver.disconnect();
+        } catch (e) {}
+        state.captureObserver = null;
+      }
+      if (state.captureTimer) {
+        clearInterval(state.captureTimer);
+        state.captureTimer = null;
+      }
+      if (state.captureDeadline) {
+        clearTimeout(state.captureDeadline);
+        state.captureDeadline = null;
+      }
+    }
+
+    function onCaptured(raw) {
+      log('data-c capturado (' + raw.length + ' chars)');
+      cleanupCapture();
+      killPlayerScripts();
+
+      var json = decodeDataC(raw);
+      if (!json) {
+        postPlayerEvent('player:error', { message: 'data-c decode failed' });
+        whenDocumentReady(function () {
+          showFatal('Falha ao decodificar o player (data-c).');
+        });
+        return;
+      }
+
+      state.json = json;
+      state.urls = json.u.slice();
+      log('stream encontrado', json.t || json.s, state.urls[0]);
+      whenDocumentReady(buildPlayer);
+    }
+
+    function captureDataC() {
+      if (state.raw) return true;
+      var el = document.querySelector('#player[data-c]');
+      if (!el) return false;
+      var raw = el.getAttribute('data-c');
+      if (!raw || raw.length < 20) return false;
+      state.raw = raw;
+      onCaptured(raw);
+      return true;
+    }
+
+    function installCapture() {
+      if (captureDataC()) return;
+
+      try {
+        state.captureObserver = new MutationObserver(function () {
+          captureDataC();
+          killPlayerScripts();
+        });
+        state.captureObserver.observe(document, { childList: true, subtree: true });
+      } catch (e) {
+        log('MutationObserver falhou', e);
+      }
+
+      state.captureTimer = setInterval(function () {
+        captureDataC();
+        killPlayerScripts();
+      }, 20);
+
+      state.captureDeadline = setTimeout(function () {
+        if (state.raw) return;
+        cleanupCapture();
+        postPlayerEvent('player:error', { message: 'data-c capture timeout' });
+        whenDocumentReady(function () {
+          showFatal('Não foi possível ler o player (data-c).');
+        });
+      }, CAPTURE_TIMEOUT_MS);
+    }
+
+    // ─── API do player (dentro do iframe) ───────────────────────────
+
+    var playerAPI = {
+      play: function () {
+        var video = state.video;
+        if (!video) return Promise.resolve({ ok: false, reason: 'no video' });
+        return video.play().then(
+          function () {
+            return { ok: true, time: video.currentTime };
+          },
+          function (error) {
+            return { ok: false, reason: String(error) };
+          }
+        );
+      },
+      pause: function () {
+        var video = state.video;
+        if (!video) return { ok: false };
+        video.pause();
+        return { ok: true };
+      },
+      stop: function () {
+        var video = state.video;
+        if (!video) return { ok: false };
+        video.pause();
+        try {
+          video.currentTime = 0;
+        } catch (e) {}
+        return { ok: true };
+      },
+      seek: function (time) {
+        var video = state.video;
+        if (!video) return { ok: false };
+        video.currentTime = Math.max(0, Math.min(video.duration || Infinity, time));
+        return { ok: true, time: video.currentTime };
+      },
+      rewind: function (seconds) {
+        var video = state.video;
+        if (!video) return { ok: false };
+        video.currentTime = Math.max(0, video.currentTime - (seconds || 10));
+        return { ok: true, time: video.currentTime };
+      },
+      forward: function (seconds) {
+        var video = state.video;
+        if (!video) return { ok: false };
+        video.currentTime = Math.min(video.duration || Infinity, video.currentTime + (seconds || 10));
+        return { ok: true, time: video.currentTime };
+      },
+      volumeUp: function (step) {
+        var video = state.video;
+        if (!video) return { ok: false };
+        video.volume = Math.min(1, video.volume + (step || 0.1));
+        video.muted = false;
+        return { ok: true, volume: video.volume };
+      },
+      volumeDown: function (step) {
+        var video = state.video;
+        if (!video) return { ok: false };
+        video.volume = Math.max(0, video.volume - (step || 0.1));
+        return { ok: true, volume: video.volume };
+      },
+      mute: function () {
+        var video = state.video;
+        if (!video) return { ok: false };
+        window._webtvRemoteMute = true;
+        video.muted = true;
+        window._webtvRemoteMute = false;
+        return { ok: true };
+      },
+      unmute: function () {
+        var video = state.video;
+        if (!video) return { ok: false };
+        video.muted = false;
+        if (!video.volume) video.volume = 1;
+        return { ok: true, volume: video.volume };
+      },
+      fullscreen: function () {
+        var video = state.video;
+        if (!video) return { ok: false };
+        var fn =
+          video.requestFullscreen ||
+          video.webkitRequestFullscreen ||
+          video.mozRequestFullScreen ||
+          video.msRequestFullscreen;
+        if (!fn) return { ok: false };
+        var result = fn.call(video);
+        if (result && result.catch) result.catch(function () {});
+        return { ok: true };
+      },
+      getStatus: getStatus,
+      quality: {
+        getLevels: getQualityLevels,
+        getCurrent: function () {
+          var hls = state.hls;
+          if (!hls || hls.currentLevel === undefined) return 0;
+          return hls.currentLevel === -1 ? 0 : hls.currentLevel + 1;
+        },
+        set: function (index) {
+          var hls = state.hls;
+          if (!hls) return false;
+          try {
+            hls.autoLevelEnabled = false;
+            hls.currentLevel = index === 0 ? -1 : index - 1;
+            postPlayerEvent('player:quality:changed', {
+              quality: index,
+              levels: getQualityLevels()
+            });
+            return true;
+          } catch (e) {
+            return false;
+          }
+        },
+        setAuto: function () {
+          return this.set(0);
+        }
+      },
+      reload: function () {
+        state.sourceIndex = 0;
+        state.reloaded = false;
+        startPlayback(state.urls[0]);
+        return { ok: true };
+      },
+      destroy: function () {
+        destroyPlayer();
+        return { ok: true };
+      }
+    };
+
+    window.WebTV = window.WebTV || {};
+    window.WebTV.player = playerAPI;
+    window.WebTVPlayer = playerAPI;
+
+    // ─── Comandos vindos do parent ──────────────────────────────────
+
+    function onCommand(data) {
+      var command = data.command;
+      var args = data.args || [];
+      var result;
+      try {
+        if (command === 'getStatus') {
+          result = getStatus();
+        } else if (command === 'qualitySet') {
+          result = playerAPI.quality.set(args[0]);
+        } else if (command === 'qualityGetLevels') {
+          result = playerAPI.quality.getLevels();
+        } else if (command === 'qualityGetCurrent') {
+          result = playerAPI.quality.getCurrent();
+        } else if (typeof playerAPI[command] === 'function') {
+          result = playerAPI[command].apply(playerAPI, args);
+        } else {
+          result = { ok: false, reason: 'unknown command: ' + command };
+        }
+      } catch (e) {
+        result = { ok: false, reason: String(e) };
+      }
+
+      if (result && typeof result.then === 'function') {
+        result.then(
+          function (value) {
+            respond(data.id, value);
+          },
+          function (error) {
+            respond(data.id, { ok: false, reason: String(error) });
+          }
+        );
+      } else {
+        respond(data.id, result);
+      }
+    }
+
+    function onWindowMessage(event) {
+      if (event.source !== window.parent) return;
+      var data = event.data;
+      if (!data || data.source !== 'webtv') return;
+
+      if (data.type === 'hello') {
+        respond(data.id, getStatus());
+        postPlayerEvent('player:ready', getStatus());
+        return;
+      }
+      if (data.type === 'command') {
+        onCommand(data);
+      }
+    }
+
+    function destroyPlayer() {
+      if (state.destroyed) return;
+      state.destroyed = true;
+      cleanupCapture();
+      destroyHls();
+      if (state.playerAdObserver) {
+        try { state.playerAdObserver.disconnect(); } catch (e) {}
+        state.playerAdObserver = null;
+      }
+      if (state.infoTimer) {
+        clearTimeout(state.infoTimer);
+        state.infoTimer = null;
+      }
+      try {
+        var shield = document.getElementById('webtv-player-click-shield');
+        if (shield) shield.parentNode.removeChild(shield);
+      } catch (e) {}
+      try {
+        var infoEl = document.getElementById('webtv-rdcanais-info');
+        if (infoEl) infoEl.classList.remove('ch');
+      } catch (e) {}
+      try {
+        window.removeEventListener('message', onWindowMessage);
+      } catch (e) {}
+    }
+
+    window.addEventListener('message', onWindowMessage);
+    window.addEventListener('pagehide', destroyPlayer);
+    window.addEventListener('beforeunload', destroyPlayer);
+
+    installCapture();
+    log('player branch ativo em', location.hostname, 'v' + SCRIPT_VERSION);
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // PARENT (rdcanais.cc / embedzaum.st)
+  // ─────────────────────────────────────────────────────────────────
+
+  function startParent() {
+    log('startParent() called');
+    var markerKey = MARKER + '_parent_v' + SCRIPT_VERSION;
+    if (window[markerKey]) {
+      log('startParent: already initialized v' + SCRIPT_VERSION);
+      return;
+    }
+    // Limpa versões antigas
+    for (var k in window) {
+      if (k.indexOf(MARKER + '_parent_v') === 0 && k !== markerKey) {
+        try { delete window[k]; } catch (e) {}
+      }
+    }
+    window[markerKey] = SCRIPT_VERSION;
+    // Marcador **sem versao** (contrato publico / teste de integracao).
+    window[MARKER + '_parent'] = SCRIPT_VERSION;
+
+    var state = {
+      iframe: null,
+      iframeWindow: null,
+      pending: {},
+      seq: 0,
+      helloSeq: 0,
+      helloTimer: null,
+      helloDeadline: null,
+      ready: false,
+      lastStatus: null,
+      findObserver: null,
+      findTimer: null,
+      findDeadline: null,
+      bodyObserver: null,
+      styleGuardTimer: null,
+      destroyed: false
+    };
+
+    // Bloqueia navegação programática para domínios de anúncio conhecidos
+    var AD_DOMAINS = [
+      'pyppo.com', 'ay267.com', 'llvpn.com', 'dtscout.com', 'histats.com',
+      'shopee.com.br', 'afu.php', 'tag.min.js', 'beacon.min.js', 'deo.shopeemobile.com'
+    ];
+    function isAdUrl(url) {
+      try {
+        var u = new URL(url);
+        for (var i = 0; i < AD_DOMAINS.length; i++) {
+          if (u.hostname.indexOf(AD_DOMAINS[i]) !== -1) return true;
+        }
+        if (u.protocol === 'intent:') return true;
+      } catch (e) {}
+      return false;
+    }
+
+    // Intercepta assign/replace/href setter (window.location não é redefinível)
+    var origHrefSet;
+    try {
+      var locDesc = Object.getOwnPropertyDescriptor(window.location, 'href');
+      if (locDesc && locDesc.set) {
+        origHrefSet = locDesc.set;
+        Object.defineProperty(window.location, 'href', {
+          get: locDesc.get,
+          set: function (val) {
+            if (isAdUrl(val)) { log('BLOCKED location.href= to ad:', val); return; }
+            origHrefSet.call(window.location, val);
+          },
+          configurable: true
+        });
+      }
+    } catch (e) { log('could not wrap location.href', e); }
+
+    try {
+      var origAssign = window.location.assign;
+      var origReplace = window.location.replace;
+      window.location.assign = function (url) {
+        if (isAdUrl(url)) { log('BLOCKED location.assign to ad:', url); return; }
+        origAssign.call(window.location, url);
+      };
+      window.location.replace = function (url) {
+        if (isAdUrl(url)) { log('BLOCKED location.replace to ad:', url); return; }
+        origReplace.call(window.location, url);
+      };
+    } catch (e) { log('could not wrap assign/replace', e); }
+
+    // Fallback: detecta mudança de URL via timer (para meta refresh, etc.)
+    var lastHref = window.location.href;
+    var urlCheckTimer = setInterval(function () {
+      if (state.destroyed) { clearInterval(urlCheckTimer); return; }
+      var curr = window.location.href;
+      if (curr !== lastHref) {
+        lastHref = curr;
+        if (isAdUrl(curr)) {
+          log('BLOCKED navigation detected via timer, forcing back:', curr);
+          try { window.stop(); } catch (e) {}
+          try { window.location.href = 'about:blank'; } catch (e) {}
+        }
+      }
+    }, 500);
+
+    function postParentEvent(name, payload) {
+      var event = {
+        source: 'webtv',
+        name: name,
+        payload: payload || {},
+        timestamp: now()
+      };
+      try {
+        window.dispatchEvent(new CustomEvent('webtv:event', { detail: event }));
+      } catch (e) {}
+      try {
+        if (window.WebTV && window.WebTV.events && window.WebTV.events.emit) {
+          window.WebTV.events.emit(name, payload);
+        }
+      } catch (e) {}
+      try {
+        if (window.WebViewBridge && window.WebViewBridge.postMessage) {
+          window.WebViewBridge.postMessage(JSON.stringify(event));
+        }
+      } catch (e) {}
+    }
+
+    /**
+     * Encontra o iframe do player.
+     *
+     * ## Por que não basta casar o host
+     *
+     * O host do player **rotaciona** (`temperosdatia.site`,
+     * `mastruzcomleite.site`, `queijoquente.click`, ...). Casar com uma
+     * lista fixa faz o parent não encontrar o iframe - e aí:
+     *   - o player não vai para fullscreen;
+     *   - o clique é engolido pelo shield (que não tem para quem repassar);
+     *   - os eventos do iframe não chegam ao app.
+     *
+     * ## Estratégia
+     *
+     *  1. Host conhecido (`PLAYER_HOSTS`) → achou.
+     *  2. Host de anúncio (`AD_HOSTS`) → ignora.
+     *  3. Caso contrário, o **maior** iframe não-anúncio: o player ocupa a
+     *     tela inteira (1000x700 no layout do rdcanais) e o banner de
+     *     anúncio é pequeno.
+     */
+    function queryPlayerIframe() {
+      var iframes = document.querySelectorAll('iframe');
+      var best = null;
+      var bestArea = 0;
+      for (var i = 0; i < iframes.length; i++) {
+        var iframe = iframes[i];
+        var src = iframe.src || '';
+        if (!src || src === 'about:blank') continue;
+        var host = hostOf(src);
+        if (PLAYER_HOSTS[host]) return iframe;
+        if (AD_HOSTS[host]) continue;
+        var area = 0;
+        try {
+          var rect = iframe.getBoundingClientRect();
+          if (rect) area = rect.width * rect.height;
+        } catch (e) {}
+        if (!best || area > bestArea) {
+          best = iframe;
+          bestArea = area;
+        }
+      }
+      return best;
+    }
+
+    function isAncestor(el, node) {
+      while (node) {
+        if (node === el) return true;
+        node = node.parentNode;
+      }
+      return false;
+    }
+
+    function installClickShield() {
+      try {
+        if (document.getElementById('webtv-click-shield')) {
+          log('click shield already exists');
+          return;
+        }
+        // No document-start o `documentElement` ainda pode nao existir
+        // (o script roda antes do parse do documento). Sem esse guarda o
+        // appendChild estoura e o shield - que bloqueia a navegacao do
+        // site - nunca e instalado.
+        if (!document.documentElement) {
+          log('click shield adiado: documento ainda sem documentElement');
+          whenDocumentReady(installClickShield);
+          return;
+        }
+        var shield = document.createElement('div');
+        shield.id = 'webtv-click-shield';
+        // shield logo abaixo do iframe (2147483647), captura TUDO e BLOQUEIA navegação
+        shield.style.cssText = 'position:fixed!important;inset:0!important;z-index:2147483646!important;background:transparent!important;pointer-events:auto!important;display:block!important;touch-action:none!important';
+        document.documentElement.appendChild(shield);
+        // Bloqueia TUDO: click, mousedown, touchstart, pointerdown
+        function block(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          // Reencaminha pro iframe se existir
+          if (state.iframe && state.iframe.contentWindow) {
+            try {
+              var rect = state.iframe.getBoundingClientRect();
+              var cx = e.clientX !== undefined ? e.clientX : (e.touches ? e.touches[0].clientX : 0);
+              var cy = e.clientY !== undefined ? e.clientY : (e.touches ? e.touches[0].clientY : 0);
+              var relX = cx - rect.left;
+              var relY = cy - rect.top;
+              state.iframe.contentWindow.dispatchEvent(new MouseEvent('click', {
+                view: state.iframe.contentWindow,
+                bubbles: true,
+                cancelable: true,
+                clientX: relX,
+                clientY: relY,
+                screenX: e.screenX,
+                screenY: e.screenY
+              }));
+            } catch (err) {}
+          }
+          return false;
+        }
+        ['click', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'pointerdown', 'pointerup'].forEach(function (type) {
+          shield.addEventListener(type, block, true);
+        });
+        if (state.iframe) {
+          state.iframe.style.setProperty('pointer-events', 'auto', 'important');
+        }
+        if (document.body) {
+          document.body.style.setProperty('pointer-events', 'none', 'important');
+        }
+        log('click shield installed (blocks all)');
+      } catch (e) {
+        log('click shield error', e);
+      }
+    }
+
+    function startStyleGuard() {
+      if (state.styleGuardTimer) return;
+      state.styleGuardTimer = setInterval(function () {
+        if (!state.iframe) return;
+        makeFullscreen(state.iframe);
+        try { state.iframe.style.setProperty('z-index', '2147483647', 'important'); } catch (e) {}
+        if (document.body) {
+          document.body.style.setProperty('pointer-events', 'none', 'important');
+          document.body.style.setProperty('overflow', 'hidden', 'important');
+        }
+        killHighZOverlays();
+      }, 2000);
+    }
+
+    function killHighZOverlays() {
+      if (!document.body) return;
+      var kids = document.body.children;
+      for (var i = kids.length - 1; i >= 0; i--) {
+        var el = kids[i];
+        if (el === state.iframe || (state.iframe && state.iframe.contains(el))) continue;
+        if (el.id === 'webtv-click-shield') continue;
+        try {
+          var cs = getComputedStyle(el);
+          var z = parseInt(cs.zIndex, 10);
+          // Remove qualquer coisa com z-index >= do shield (2147483646)
+          if (!isNaN(z) && z >= 2147483646) {
+            el.parentNode.removeChild(el);
+            log('removed high-z overlay', el.tagName, '#' + el.id, 'z=' + z);
+          }
+        } catch (e) {}
+      }
+    }
+
+    function hideOtherElements() {
+      var iframe = state.iframe;
+      if (!iframe || !document.body) return;
+      var kids = document.body.children;
+      for (var i = 0; i < kids.length; i++) {
+        var el = kids[i];
+        if (el === iframe || isAncestor(el, iframe)) continue;
+        var tag = el.tagName;
+        if (
+          tag === 'SCRIPT' ||
+          tag === 'STYLE' ||
+          tag === 'LINK' ||
+          tag === 'META' ||
+          tag === 'NOSCRIPT' ||
+          tag === 'TEMPLATE'
+        ) {
+          continue;
+        }
+        try {
+          el.style.setProperty('display', 'none', 'important');
+          el.style.setProperty('visibility', 'hidden', 'important');
+          el.style.setProperty('pointer-events', 'none', 'important');
+        } catch (e) {}
+      }
+    }
+
+    function makeFullscreen(iframe) {
+      try {
+        var s = iframe.style;
+        s.setProperty('position', 'fixed', 'important');
+        s.setProperty('inset', '0', 'important');
+        s.setProperty('top', '0', 'important');
+        s.setProperty('left', '0', 'important');
+        s.setProperty('width', '100vw', 'important');
+        s.setProperty('height', '100vh', 'important');
+        s.setProperty('z-index', '2147483646', 'important');
+        s.setProperty('border', '0', 'important');
+        s.setProperty('background', '#000', 'important');
+        s.setProperty('display', 'block', 'important');
+      } catch (e) {}
+
+      try {
+        document.documentElement.style.setProperty('background', '#000', 'important');
+        if (document.body) {
+          document.body.style.setProperty('margin', '0', 'important');
+          document.body.style.setProperty('padding', '0', 'important');
+          document.body.style.setProperty('overflow', 'hidden', 'important');
+          document.body.style.setProperty('background', '#000', 'important');
+        }
+      } catch (e) {}
+    }
+
+    /**
+     * O iframe do mastruz não tem `allow="autoplay"`. Nesse caso
+     * recriamos o iframe com a Permissions Policy correta (o reload
+     * também renova o token do data-c).
+     */
+    function ensureAutoplay(iframe) {
+      var allow = iframe.getAttribute('allow') || '';
+      if (allow.indexOf('autoplay') !== -1) return iframe;
+      try {
+        var replacement = iframe.cloneNode(false);
+        replacement.setAttribute(
+          'allow',
+          'autoplay; encrypted-media; fullscreen; picture-in-picture'
+        );
+        replacement.setAttribute('allowfullscreen', '');
+        iframe.parentNode.replaceChild(replacement, iframe);
+        log('iframe recriado com allow=autoplay');
+        return replacement;
+      } catch (e) {
+        return iframe;
+      }
+    }
+
+    function sendHello() {
+      if (!state.iframeWindow) return;
+      try {
+        state.iframeWindow.postMessage(
+          { source: 'webtv', type: 'hello', id: 'h' + ++state.helloSeq },
+          '*'
+        );
+      } catch (e) {}
+    }
+
+    function stopHello() {
+      if (state.helloTimer) {
+        clearInterval(state.helloTimer);
+        state.helloTimer = null;
+      }
+      if (state.helloDeadline) {
+        clearTimeout(state.helloDeadline);
+        state.helloDeadline = null;
+      }
+    }
+
+    function sendCommand(command, args) {
+      return new Promise(function (resolve) {
+        if (!state.iframeWindow) {
+          resolve({ ok: false, reason: 'no iframe' });
+          return;
+        }
+        var id = 'c' + ++state.seq;
+        state.pending[id] = resolve;
+        try {
+          state.iframeWindow.postMessage(
+            {
+              source: 'webtv',
+              type: 'command',
+              command: command,
+              args: args || [],
+              id: id
+            },
+            '*'
+          );
+        } catch (e) {
+          delete state.pending[id];
+          resolve({ ok: false, reason: String(e) });
+          return;
+        }
+        setTimeout(function () {
+          if (state.pending[id]) {
+            delete state.pending[id];
+            resolve({ ok: false, reason: 'timeout' });
+          }
+        }, 5000);
+      });
+    }
+
+    function mergeStatus(status, name, payload) {
+      var merged = status || {};
+      if (name === 'player:ready' || name === 'player:loaded') {
+        if (payload && typeof payload === 'object') merged = payload;
+      } else if (payload && typeof payload === 'object') {
+        for (var key in payload) {
+          if (Object.prototype.hasOwnProperty.call(payload, key)) {
+            merged[key] = payload[key];
+          }
+        }
+      }
+      merged.found = merged.found !== false;
+      return merged;
+    }
+
+    function onParentMessage(event) {
+      if (!state.iframeWindow || event.source !== state.iframeWindow) return;
+      var data = event.data;
+      if (!data || data.source !== 'webtv') return;
+
+      if (data.type === 'event') {
+        state.lastStatus = mergeStatus(state.lastStatus, data.name, data.payload);
+        postParentEvent(data.name, data.payload);
+        return;
+      }
+
+      if (data.type === 'ready') {
+        state.ready = true;
+        if (data.payload) state.lastStatus = data.payload;
+        stopHello();
+        postParentEvent('player:ready', data.payload || {});
+        return;
+      }
+
+      if (data.type === 'response' && data.id && state.pending[data.id]) {
+        var resolve = state.pending[data.id];
+        delete state.pending[data.id];
+        resolve(data.result);
+      }
+    }
+
+    var parentPlayerAPI = {
+      play: function () {
+        return sendCommand('play');
+      },
+      pause: function () {
+        return sendCommand('pause');
+      },
+      stop: function () {
+        return sendCommand('stop');
+      },
+      seek: function (time) {
+        return sendCommand('seek', [time]);
+      },
+      rewind: function (seconds) {
+        return sendCommand('rewind', [seconds]);
+      },
+      forward: function (seconds) {
+        return sendCommand('forward', [seconds]);
+      },
+      volumeUp: function (step) {
+        return sendCommand('volumeUp', [step]);
+      },
+      volumeDown: function (step) {
+        return sendCommand('volumeDown', [step]);
+      },
+      mute: function () {
+        return sendCommand('mute');
+      },
+      unmute: function () {
+        return sendCommand('unmute');
+      },
+      fullscreen: function () {
+        return { ok: true };
+      },
+      getStatus: function () {
+        return state.lastStatus || { found: false, pending: true };
+      },
+      quality: {
+        getLevels: function () {
+          return state.lastStatus && state.lastStatus.quality
+            ? state.lastStatus.quality.levels
+            : [];
+        },
+        getCurrent: function () {
+          return state.lastStatus && state.lastStatus.quality
+            ? state.lastStatus.quality.current
+            : 0;
+        },
+        set: function (index) {
+          return sendCommand('qualitySet', [index]);
+        },
+        setAuto: function () {
+          return sendCommand('qualitySet', [0]);
+        }
+      },
+      reload: function () {
+        return sendCommand('reload');
+      },
+      destroy: function () {
+        return sendCommand('destroy');
+      }
+    };
+
+    function setupParent(iframe) {
+      if (state.iframe) return;
+      iframe = ensureAutoplay(iframe);
+      state.iframe = iframe;
+      state.iframeWindow = iframe.contentWindow;
+
+      makeFullscreen(iframe);
+      hideOtherElements();
+      installClickShield();
+      startStyleGuard();
+      // Garante que o iframe esteja no topo absoluto
+      try {
+        iframe.style.setProperty('z-index', '2147483647', 'important');
+      } catch (e) {}
+
+      try {
+        state.bodyObserver = new MutationObserver(function (mutations) {
+          hideOtherElements();
+          killHighZOverlays();
+        });
+        state.bodyObserver.observe(document.body, { childList: true, subtree: true });
+        // NÃO desconecta — mantém ativo enquanto o parent estiver aberto
+      } catch (e) {}
+
+      window.addEventListener('message', onParentMessage);
+
+      window.WebTV = window.WebTV || {};
+      window.WebTV.player = parentPlayerAPI;
+      window.WebTVPlayer = parentPlayerAPI;
+
+      // Atualiza shield com o iframe encontrado
+      if (state.iframe) {
+        state.iframe.style.setProperty('pointer-events', 'auto', 'important');
+      }
+
+      state.helloTimer = setInterval(sendHello, 500);
+      state.helloDeadline = setTimeout(stopHello, 15000);
+      sendHello();
+
+      var channelId = window.__webtvActiveChannelId;
+      if (channelId) {
+        postParentEvent('player:opened', {
+          channelId: String(channelId),
+          channelName: String(window.__webtvActiveChannelName || ''),
+          url: iframe.src
+        });
+      }
+
+      log('parent branch ativo em', location.hostname, 'iframe=' + iframe.src);
+    }
+
+    function cleanupFind() {
+      if (state.findObserver) {
+        try {
+          state.findObserver.disconnect();
+        } catch (e) {}
+        state.findObserver = null;
+      }
+      if (state.findTimer) {
+        clearInterval(state.findTimer);
+        state.findTimer = null;
+      }
+      if (state.findDeadline) {
+        clearTimeout(state.findDeadline);
+        state.findDeadline = null;
+      }
+    }
+
+    function findPlayerIframe() {
+      var found = queryPlayerIframe();
+      if (found) {
+        setupParent(found);
+        return;
+      }
+
+      try {
+        state.findObserver = new MutationObserver(function () {
+          var iframe = queryPlayerIframe();
+          if (iframe) {
+            cleanupFind();
+            setupParent(iframe);
+          }
+        });
+        state.findObserver.observe(document.documentElement || document, {
+          childList: true,
+          subtree: true
+        });
+      } catch (e) {}
+
+      state.findTimer = setInterval(function () {
+        var iframe = queryPlayerIframe();
+        if (iframe) {
+          cleanupFind();
+          setupParent(iframe);
+        }
+      }, 250);
+
+      state.findDeadline = setTimeout(function () {
+        cleanupFind();
+        if (!state.iframe) {
+          log('iframe do player não encontrado');
+          postParentEvent('player:error', { message: 'player iframe not found' });
+        }
+      }, IFRAME_TIMEOUT_MS);
+    }
+
+    function destroyParent() {
+      if (state.destroyed) return;
+      state.destroyed = true;
+      cleanupFind();
+      stopHello();
+      if (state.bodyObserver) {
+        try {
+          state.bodyObserver.disconnect();
+        } catch (e) {}
+        state.bodyObserver = null;
+      }
+      if (state.styleGuardTimer) {
+        clearInterval(state.styleGuardTimer);
+        state.styleGuardTimer = null;
+      }
+      try {
+        var shield = document.getElementById('webtv-click-shield');
+        if (shield) shield.parentNode.removeChild(shield);
+      } catch (e) {}
+      try {
+        if (document.body) {
+          document.body.style.removeProperty('pointer-events');
+          document.body.style.removeProperty('overflow');
+        }
+      } catch (e) {}
+      try {
+        window.removeEventListener('message', onParentMessage);
+      } catch (e) {}
+      state.pending = {};
+    }
+
+    window.addEventListener('pagehide', destroyParent);
+    window.addEventListener('beforeunload', destroyParent);
+
+    // INSTALA SHIELD IMEDIATAMENTE — não espera o iframe
+    installClickShield();
+    // Também inicia o style guard já
+    startStyleGuard();
+
+    findPlayerIframe();
+    log('parent branch carregado em', location.hostname, 'v' + SCRIPT_VERSION);
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // DETECÇÃO DO PLAYER LEGADO EM HOST DESCONHECIDO
+  // ─────────────────────────────────────────────────────────────────
+
+  /**
+   * Espera o player legado (`#player[data-c]`) aparecer em um host que
+   * não está na lista de `PLAYER_HOSTS`.
+   *
+   * ## Por que
+   *
+   * O rdcanais rotaciona o domínio do iframe do player. Hardcodar a lista
+   * quebra a cada rotação: o script não entra no branch do player e o
+   * Clappr/P2P (pesado, baseado em WebRTC) fica rodando no lugar do
+   * Hls.js.
+   *
+   * A **assinatura no DOM** é estável entre as rotações: o player legado
+   * sempre traz `<div id="player" data-c="...">`, e o script deferred do
+   * site lê (e remove) esse atributo. O `MutationObserver` roda no
+   * document-start, então captura o `data-c` **antes** do script do site.
+   *
+   * ## Por que é silencioso
+   *
+   * O player novo (JWPlayer) usa `<div id="player">` **sem** `data-c`.
+   * Numa página que não é o player, nada acontece: sem overlay de erro
+   * e sem evento `player:error` - só silêncio.
+   */
+  function watchLegacyPlayer() {
+    var deadline = now() + LEGACY_WATCH_TIMEOUT_MS;
+    var started = false;
+    var timer = null;
+    var observer = null;
+
+    function hasLegacyPlayer() {
+      try {
+        return !!document.querySelector('#player[data-c]');
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function cleanup() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+      if (observer) {
+        try { observer.disconnect(); } catch (e) {}
+        observer = null;
+      }
+    }
+
+    function begin() {
+      if (started) return;
+      started = true;
+      cleanup();
+      log('player legado detectado em', location.hostname);
+      startPlayer();
+    }
+
+    timer = setInterval(function () {
+      if (hasLegacyPlayer()) {
+        begin();
+        return;
+      }
+      if (now() > deadline) cleanup();
+    }, 50);
+
+    try {
+      observer = new MutationObserver(function () {
+        if (hasLegacyPlayer()) begin();
+      });
+      observer.observe(document.documentElement || document, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-c']
+      });
+    } catch (e) {}
+  }
+
+  // ─── Bootstrap ───────────────────────────────────────────────────
+
+  var host = hostOf(location.href);
+  log('BOOTSTRAP host=' + host + ' PLAYER_HOSTS=' + Object.keys(PLAYER_HOSTS).join(',') + ' PARENT_HOSTS=' + Object.keys(PARENT_HOSTS).join(','));
+  if (PLAYER_HOSTS[host]) {
+    log('-> starting PLAYER branch');
+    startPlayer();
+  } else if (PARENT_HOSTS[host]) {
+    log('-> starting PARENT branch');
+    startParent();
+  } else {
+    // Host desconhecido: pode ser o player legado em um domínio rotativo.
+    log('-> host desconhecido: aguardando #player[data-c]');
+    watchLegacyPlayer();
+  }
+})();

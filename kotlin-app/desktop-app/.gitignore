@@ -1,0 +1,12 @@
+/build
+/.gradle
+*.class
+
+# O gradle-wrapper.jar e o unico jar versionado (o projeto precisa do
+# wrapper para compilar em uma maquina nova).
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# Bundle do JCEF (experimento descartado: sem codecs H.264/AAC) e logs.
+jcef-bundle/
+*.log

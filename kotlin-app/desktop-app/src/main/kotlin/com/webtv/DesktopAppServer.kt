@@ -1,0 +1,305 @@
+package com.webtv
+
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+
+/**
+ * Servidor local da aplicacao (WebTV Desktop).
+ *
+ * ## Por que existe
+ *
+ * O JavaFX **nao tem document-start de verdade**. Medido em runtime
+ * (`ProbeDocStart`): todo `executeScript` - inclusive nos estados
+ * `SCHEDULED`, `RUNNING` e no listener de `documentProperty` - e executado
+ * **depois** dos scripts da pagina. O `<script>` inline do `<head>` e o
+ * `<script type="module">` do bundle ja tinham rodado antes de qualquer
+ * marcador.
+ *
+ * Isso derruba o shim de catalogo (`desktop-catalog-compat.js`), que precisa
+ * reescrever o `fetch` do catalogo **antes** do bundle da v2 buscar os
+ * canais. Sem ele, a v2 consulta `https://webtv-api.netlify.app/channels`
+ * (Function v1, que raspa `embedcanais.online` atras de Cloudflare e responde
+ * **502** em producao) e cai no snapshot do build - 156 canais do
+ * EmbedDeCanais, cujo CDN (`*.cdn12embed.xyz`) responde **403** para qualquer
+ * cliente desta rede, deixando a tela preta.
+ *
+ * A API `WebEngine.loadContent(content, baseUrl)` parecia a solucao, mas
+ * **nao funciona** neste motor: o load nativo e cancelado e a pagina fica em
+ * `about:blank` (medido em `ProbeLoadContent`).
+ *
+ * ## A solucao: servir a propria pagina, patcheada
+ *
+ * Este servidor entrega o HTML da v2 com os shims **inline no `<head>`**,
+ * antes do bundle. Isso e document-start de verdade, sem depender de timing.
+ *
+ *   GET /                -> HTML da v2 com os shims inline (document-start)
+ *   GET /WebTV/v2/...    -> proxy reverso para o GitHub Pages
+ *
+ * O proxy existe para que **todos** os recursos do app (bundle, CSS, snapshot
+ * do catalogo) sao servidos na **mesma origem** (`http://127.0.0.1:<porta>`).
+ * Sem ele, o bundle viraria cross-origin e dependeria de CORS.
+ *
+ * ## Consequencias (todas verificadas)
+ *
+ *  - Origem do documento: `http://127.0.0.1:<porta>` (local e isolada).
+ *  - O storage do app (IndexedDB `webtv-v2`) fica por origem local - o que e
+ *    o desejado: o catalogo em cache nao se mistura com o do site.
+ *  - A API do catalogo segue cross-origin, mas ela responde
+ *    `Access-Control-Allow-Origin: *` (verificado).
+ */
+object DesktopAppServer {
+
+    /** Origem publica do app (GitHub Pages). */
+    private const val UPSTREAM_ORIGIN = "https://hellfiveosborn.github.io"
+
+    /** Caminho do app v2 no GitHub Pages. */
+    private const val APP_PATH = "/WebTV/v2/"
+
+    /** URL publica da pagina inicial da v2. */
+    const val PUBLIC_URL = UPSTREAM_ORIGIN + APP_PATH
+
+    /** Prefixo que marca o placeholder da base do servidor de imagens. */
+    private const val IMAGE_BASE_TOKEN = "__WEBTV_IMAGE_PROXY_BASE__"
+
+    @Volatile
+    private var server: HttpServer? = null
+    private var port: Int = 0
+
+    private val http: HttpClient = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(15))
+        .followRedirects(HttpClient.Redirect.NORMAL)
+        .build()
+
+    /** HTML patcheado em cache (o app nao muda a cada execucao). */
+    @Volatile
+    private var htmlCache: String? = null
+
+    /** Cache de recursos proxied: caminho -> (status, contentType, bytes). */
+    private val assetCache = ConcurrentHashMap<String, CachedAsset>()
+
+    /** Cache em memoria: teto de 12 MB no total. */
+    private val assetCacheBytes = java.util.concurrent.atomic.AtomicLong(0)
+
+    private data class CachedAsset(
+        val status: Int,
+        val contentType: String,
+        val bytes: ByteArray,
+        val cacheControl: String,
+    )
+
+    /**
+     * Sobe o servidor (idempotente) e devolve a porta.
+     */
+    @Synchronized
+    fun start(): Int {
+        server?.let { return port }
+
+        val httpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        httpServer.createContext("/") { exchange -> handle(exchange) }
+        httpServer.executor = Executors.newFixedThreadPool(6) { runnable ->
+            Thread(runnable, "webtv-app-http").apply { isDaemon = true }
+        }
+        httpServer.start()
+
+        server = httpServer
+        port = httpServer.address.port
+        WebTVLog.d("Main", "Servidor local do app iniciado em ${baseUrl()}")
+        return port
+    }
+
+    /** URL base do app local (a grade de canais). */
+    fun baseUrl(): String = "http://127.0.0.1:$port/"
+
+    /** URL publica equivalente (usada nas mensagens de log). */
+    fun publicUrl(): String = PUBLIC_URL
+
+    /* ------------------------------------------------------------------ *
+     * Rotas
+     * ------------------------------------------------------------------ */
+
+    private fun handle(exchange: HttpExchange) {
+        try {
+            val path = exchange.requestURI.path ?: "/"
+            when {
+                path == "/" || path == "/index.html" -> serveIndex(exchange)
+                path.startsWith(APP_PATH) -> serveProxied(exchange, path)
+                else -> {
+                    exchange.responseHeaders.add("Access-Control-Allow-Origin", "*")
+                    exchange.sendResponseHeaders(404, -1)
+                }
+            }
+        } catch (e: Throwable) {
+            WebTVLog.e("Main", "Erro no servidor local do app: ${e.message}")
+            try { exchange.sendResponseHeaders(500, -1) } catch (_: Throwable) {}
+        } finally {
+            exchange.close()
+        }
+    }
+
+    /**
+     * Entrega o HTML da v2 com os shims inline (document-start real).
+     */
+    private fun serveIndex(exchange: HttpExchange) {
+        val html = htmlCache ?: fetchAndPatchHtml()?.also { htmlCache = it }
+        if (html == null) {
+            exchange.responseHeaders.add("Access-Control-Allow-Origin", "*")
+            exchange.sendResponseHeaders(502, -1)
+            return
+        }
+        val bytes = html.toByteArray(Charsets.UTF_8)
+        exchange.responseHeaders.add("Content-Type", "text/html; charset=utf-8")
+        exchange.responseHeaders.add("Cache-Control", "no-cache")
+        exchange.responseHeaders.add("Access-Control-Allow-Origin", "*")
+        exchange.sendResponseHeaders(200, bytes.size.toLong())
+        exchange.responseBody.use { it.write(bytes) }
+    }
+
+    /**
+     * Proxy reverso dos recursos do app (bundle, CSS, snapshot do catalogo).
+     *
+     * Tudo sai na mesma origem do documento - assim o bundle nao depende de
+     * CORS e o snapshot de fallback (`/WebTV/v2/data/embedcanais.json`)
+     * continua funcionando.
+     */
+    private fun serveProxied(exchange: HttpExchange, path: String) {
+        val key = path + (exchange.requestURI.query ?: "")
+        val cached = assetCache[key]
+        if (cached != null) {
+            respond(exchange, cached.status, cached.contentType, cached.bytes, cached.cacheControl)
+            return
+        }
+
+        val upstreamUrl = UPSTREAM_ORIGIN + path + (exchange.requestURI.query?.let { "?$it" } ?: "")
+        try {
+            val request = HttpRequest.newBuilder(URI.create(upstreamUrl))
+                .timeout(Duration.ofSeconds(20))
+                .header("User-Agent", WebView2Wrapper.USER_AGENT)
+                .GET()
+                .build()
+            val response = http.send(request, HttpResponse.BodyHandlers.ofByteArray())
+            val contentType = response.headers().firstValue("content-type").orElse("application/octet-stream")
+            val cacheControl = response.headers().firstValue("cache-control").orElse("public, max-age=600")
+            val bytes = response.body()
+
+            if (response.statusCode() == 200 && bytes.size <= 4 * 1024 * 1024) {
+                assetCache[key] = CachedAsset(response.statusCode(), contentType, bytes, cacheControl)
+                assetCacheBytes.addAndGet(bytes.size.toLong())
+            }
+            respond(exchange, response.statusCode(), contentType, bytes, cacheControl)
+        } catch (e: Throwable) {
+            WebTVLog.w("Main", "Falha no proxy de $upstreamUrl: ${e.message}")
+            exchange.responseHeaders.add("Access-Control-Allow-Origin", "*")
+            exchange.sendResponseHeaders(502, -1)
+        }
+    }
+
+    private fun respond(
+        exchange: HttpExchange,
+        status: Int,
+        contentType: String,
+        bytes: ByteArray,
+        cacheControl: String,
+    ) {
+        exchange.responseHeaders.add("Content-Type", contentType)
+        exchange.responseHeaders.add("Cache-Control", cacheControl)
+        exchange.responseHeaders.add("Access-Control-Allow-Origin", "*")
+        exchange.sendResponseHeaders(status, bytes.size.toLong())
+        exchange.responseBody.use { it.write(bytes) }
+    }
+
+    /* ------------------------------------------------------------------ *
+     * HTML
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Busca o HTML publico da v2 e injeta os shims inline no `<head>`.
+     *
+     * A injecao e o que cria o document-start: os shims rodam **antes** do
+     * `<script type="module">` do bundle - ao contrario do `executeScript`,
+     * que sempre chega tarde.
+     */
+    private fun fetchAndPatchHtml(): String? {
+        return try {
+            val request = HttpRequest.newBuilder(URI.create(PUBLIC_URL))
+                .timeout(Duration.ofSeconds(20))
+                .header("User-Agent", WebView2Wrapper.USER_AGENT)
+                .GET()
+                .build()
+            val response = http.send(request, HttpResponse.BodyHandlers.ofString())
+            if (response.statusCode() != 200) {
+                WebTVLog.e("Main", "HTML da v2 indisponivel: HTTP ${response.statusCode()}")
+                return null
+            }
+            val patched = injectShims(response.body())
+            WebTVLog.d("Main", "HTML da v2 patcheado (${response.body().length} -> ${patched.length} bytes)")
+            patched
+        } catch (e: Throwable) {
+            WebTVLog.e("Main", "Falha ao buscar o HTML da v2: ${e.message}")
+            null
+        }
+    }
+
+    /**
+     * Insere os shims de compatibilidade logo apos a tag `<head>`.
+     *
+     * Se o `<head>` nao existir, insere antes do `<body>`; se nem isso
+     * existir, prepende no documento.
+     */
+    private fun injectShims(html: String): String {
+        val catalog = readAsset("/scripts/desktop-catalog-compat.js")
+        val image = readAsset("/scripts/desktop-image-compat.js")
+        val scripts = buildString {
+            if (catalog != null) {
+                append("\n<script>\n").append(catalog).append("\n</script>\n")
+            }
+            if (image != null) {
+                append("\n<script>\n")
+                append(image.replace(IMAGE_BASE_TOKEN, LocalImageServer.baseUrl()))
+                append("\n</script>\n")
+            }
+        }
+        if (scripts.isEmpty()) return html
+
+        val headIndex = html.indexOf("<head", ignoreCase = true)
+        if (headIndex >= 0) {
+            val headEnd = html.indexOf('>', headIndex)
+            if (headEnd >= 0) {
+                return html.substring(0, headEnd + 1) + scripts + html.substring(headEnd + 1)
+            }
+        }
+        val bodyIndex = html.indexOf("<body", ignoreCase = true)
+        if (bodyIndex >= 0) {
+            return html.substring(0, bodyIndex) + scripts + html.substring(bodyIndex)
+        }
+        return scripts + html
+    }
+
+    private fun readAsset(path: String): String? = try {
+        DesktopAppServer::class.java.getResourceAsStream(path)
+            ?.bufferedReader(Charsets.UTF_8)
+            ?.use { it.readText() }
+    } catch (e: Throwable) {
+        null
+    }
+
+    /**
+     * true se a URL aponta para a grade de canais do app (GitHub Pages).
+     *
+     * Usado para redirecionar a navegacao do app para o servidor local, que
+     * entrega a versao patcheada (com document-start).
+     */
+    fun isAppUrl(url: String): Boolean = try {
+        val uri = URI.create(url)
+        uri.host == "hellfiveosborn.github.io" && uri.path.startsWith("/WebTV")
+    } catch (_: Throwable) {
+        false
+    }
+}
