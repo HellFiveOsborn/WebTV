@@ -21,15 +21,22 @@ src/main/kotlin/com/webtv/
 ├── win32/                     # Interop Win32 + COM
 │   ├── Win32Api.kt            # user32/ole32 (JNA)
 │   ├── NativeWindow.kt        # Janela decorada, resize, ciclo de vida
+│   ├── AppIcon.kt             # Icone do app (.ico extraido dos recursos)
 │   ├── UiDispatcher.kt        # Fila de acoes na thread da UI
 │   └── ComInterop.kt          # COM minimo: ComPtr (vtable), ComObject (handlers)
 ├── webview2/                  # Motor
 │   ├── WebView2Engine.kt      # Controller, eventos, scripts, execucao de JS
 │   ├── WebView2Vtable.kt      # Indices de vtable + IIDs (do WebView2.h oficial)
 │   └── WebView2Runtime.kt     # Deteccao da versao do runtime (registro)
-└── probe/                     # Diagnosticos executaveis
-    ├── ProbeChannel.kt        # Fluxo real: grade -> clique -> player (com screenshot)
-    └── ProbeProxyHttp.kt      # Proxy local de player/HLS (nivel HTTP)
+├── probe/                     # Diagnosticos executaveis
+│   ├── ProbeChannel.kt        # Fluxo real: grade -> clique -> player (com screenshot)
+│   └── ProbeProxyHttp.kt      # Proxy local de player/HLS (nivel HTTP)
+└── tools/                     # Build e diagnostico
+    ├── package-portable-exe.ps1   # Gera o .exe unico (sem instalador)
+    ├── launcher/WebTVLauncher.cs # Launcher nativo (C# 5, sem runtime extra)
+    ├── desktop-test.ps1           # Roda/fecha as instancias do app
+    ├── desktop-run.ps1            # Executa o app (ou o probe) e mostra os logs
+    └── capture-window.ps1         # Screenshot da janela
 ```
 
 ### Equivalências com o Android
@@ -107,12 +114,48 @@ Variaveis de sistema uteis:
 |-------------|--------|
 | `-Dwebtv.proxyPlayer=true` | usa o proxy local de player/HLS (fallback legado; o caminho padrao e o iframe nativo) |
 | `-Dwebtv.browserArgs="--autoplay-policy=no-user-gesture-required"` | argumentos extras do Chromium |
+| `-Dwebtv.profile.dir=<pasta>` | pasta do perfil do navegador (por padrao fica no `%TEMP%`) |
 | `-Dwebtv.skipEvents=true` | nao registra os handlers de evento (so diagnostico) |
+
+## Empacotamento portable (`.exe` unico, sem instalador)
+
+```powershell
+.\tools\package-portable-exe.ps1
+```
+
+Gera **`dist\WebTV.exe`** (~37 MB): um unico arquivo que carrega dentro de si o runtime Java, o jar do app e as dependencias. **Nao precisa de instalador, nem de Java, nem de .NET Core instalado** - e so dar dois cliques.
+
+O que o script faz:
+
+| Etapa | Detalhe |
+|-------|---------|
+| `stagePortableApp` (Gradle) | `app/webtv.jar` + `app/lib/*.jar` (as dependencias **nao** sao fundidas: o ImageIO do Twelvemonkeys registra os readers em `META-INF/services` e a fusao quebraria o WebP) |
+| `jlink` | runtime Java minimo (45 MB) com `java.base`, `java.desktop`, `java.net.http`, `jdk.httpserver`, `java.logging`, `jdk.unsupported`, `jdk.crypto.ec` |
+| `.ico` | gerado a partir de `splash_logo.png` (16/32/48/256 px) e usado **no .exe e na janela do app** |
+| payload | `app/` + `runtime/` compactados em um zip embutido no .exe |
+| launcher | `tools/launcher/WebTVLauncher.cs`, compilado com o `csc.exe` do .NET Framework (C# 5, sem runtime extra) |
+
+Comportamento do launcher:
+
+- **primeira execucao**: extrai o payload em `%LOCALAPPDATA%\WebTV\app-<versao>-<hash>` e sobe o `javaw.exe` do runtime embutido (sem janela de console);
+- **execucoes seguintes**: o payload ja esta no disco, entao o app abre direto (~1 s);
+- **instancia unica**: um segundo clique avisa "O WebTV ja esta aberto" (o perfil do WebView2 e exclusivo por processo);
+- **log**: `%LOCALAPPDATA%\WebTV\logs\webtv.log` (stdout/stderr do app);
+- se o WebView2 Runtime faltar, o launcher avisa antes de tentar abrir;
+- se o app falhar na largada, o launcher mostra o fim do log em uma caixa de erro.
+
+Argumentos aceitos pelo `.exe`:
+
+```powershell
+.\WebTV.exe --proxy-player                    # usa o proxy local de player/HLS
+.\WebTV.exe --browser-args="--v=1"            # argumentos extras do Chromium
+.\WebTV.exe --data-dir="D:\perfil"            # perfil do navegador em outro lugar
+```
 
 ### Ferramentas de diagnostico
 
 ```powershell
-.\tools\desktop-test.ps1 -Kill              # fecha as janelas do app que ficaram abertas
+.\tools\desktop-test.ps1 -Kill              # fecha as janelas do app/probes que ficaram abertas
 .\tools\desktop-run.ps1                    # roda o app (ou o probe) e mostra os logs
 .\tools\capture-window.ps1 -Title "WebTV"  # screenshot da janela
 .\gradlew.bat runProbeChannel --console=plain   # fluxo real: grade -> clique -> player

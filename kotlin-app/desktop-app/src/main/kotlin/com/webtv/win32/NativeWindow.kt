@@ -96,6 +96,10 @@ class NativeWindow(
             hInstance = instance
             hbrBackground = Win32.gdi32.GetStockObject(Win32.BLACK_BRUSH)
             lpszClassName = WString(className)
+            // Icone do app (o padrao seria o icone do Java, porque o processo
+            // e o `javaw.exe` do runtime embutido).
+            hIcon = AppIcon.big()
+            hIconSm = AppIcon.small()
         }
         Win32.user32.RegisterClassExW(windowClass)
 

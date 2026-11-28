@@ -147,6 +147,21 @@ interface User32Api : StdCallLibrary {
     fun SetForegroundWindow(hwnd: HWND): Boolean
     fun IsWindow(hwnd: HWND): Boolean
     fun LoadIconW(instance: HINSTANCE?, name: WString?): HICON?
+
+    /**
+     * Carrega um icone de um arquivo (`LR_LOADFROMFILE`).
+     *
+     * O handle e devolvido como `HICON` (PointerType no JNA) - devolve-lo
+     * como `Int` trunca o handle em 64 bits e a janela fica sem icone.
+     */
+    fun LoadImageW(
+        instance: HINSTANCE?,
+        name: WString?,
+        type: Int,
+        cx: Int,
+        cy: Int,
+        flags: Int,
+    ): HICON?
     fun GetWindow(hwnd: HWND, command: Int): HWND?
     fun PostMessageW(hwnd: HWND, message: Int, wParam: Pointer?, lParam: Pointer?): Boolean
 }

@@ -10,3 +10,7 @@
 # Bundle do JCEF (experimento descartado: sem codecs H.264/AAC) e logs.
 jcef-bundle/
 *.log
+
+# Saida do empacotamento portable (o .exe final e um artefato de build).
+/dist
+

@@ -66,7 +66,14 @@ class WebView2Wrapper : WebViewWrapper {
      * @param onReady chamado quando o webview está pronto para navegar.
      */
     fun attach(parent: HWND, onReady: () -> Unit) {
-        val userData = File(System.getProperty("java.io.tmpdir"), "webtv-webview2-profile")
+        // O perfil do navegador e **exclusivo por processo**: dois WebView2
+        // com a mesma pasta de usuario disputam o lock e o segundo morre.
+        // O app portable aponta para uma pasta propria (`webtv.profile.dir`),
+        // assim o build de desenvolvimento (`gradlew runDesktop`) e o .exe
+        // empacotado podem rodar ao mesmo tempo.
+        val profileRoot = System.getProperty("webtv.profile.dir")
+            ?: File(System.getProperty("java.io.tmpdir"), "webtv-webview2-profile").absolutePath
+        val userData = File(profileRoot, "webview2-profile")
         userData.mkdirs()
         WebView2Engine.create(
             parent = parent,

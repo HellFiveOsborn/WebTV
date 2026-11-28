@@ -18,6 +18,15 @@ function Stop-WebTV {
         Write-Output ("kill java pid=" + $_.ProcessId)
         Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
     }
+    # Versao empacotada: o launcher `WebTV.exe` + o `javaw.exe` do runtime
+    # embutido (que e quem roda a janela de verdade).
+    Get-CimInstance Win32_Process | Where-Object {
+        $_.Name -eq "WebTV.exe" -or
+        ($_.Name -eq "javaw.exe" -and $_.CommandLine -match "com\.webtv")
+    } | ForEach-Object {
+        Write-Output ("kill " + $_.Name + " pid=" + $_.ProcessId)
+        Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+    }
     Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "msedgewebview2.exe" } | ForEach-Object {
         Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
     }

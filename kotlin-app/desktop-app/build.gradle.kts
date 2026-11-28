@@ -2,6 +2,9 @@ plugins {
     kotlin("jvm") version "1.9.20"
 }
 
+group = "com.webtv"
+version = "1.0.0"
+
 dependencies {
     implementation(kotlin("stdlib"))
     implementation("org.json:json:20231013")
@@ -83,4 +86,49 @@ tasks.register<JavaExec>("runProbeProxyHttp") {
     description = "Diagnostico: proxy local de player/HLS (nivel HTTP)"
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("com.webtv.probe.ProbeProxyHttp")
+}
+
+// ---------------------------------------------------------------------------
+// Empacotamento portable (.exe unico, sem instalador)
+//
+// O `tools/package-portable-exe.ps1` usa estas tarefas para montar o payload
+// que vai dentro do .exe: o jar do app + as dependencias (em `app/lib`) e o
+// runtime do Java (gerado com `jlink`).
+//
+// As dependencias NAO sao fundidas num jar unico: o ImageIO do Twelvemonkeys
+// registra os readers via `META-INF/services`, e a fusao sobrescreveria o
+// arquivo de um dos jars (o WebP deixaria de ser reconhecido).
+// ---------------------------------------------------------------------------
+
+tasks.register<Jar>("portableJar") {
+    group = "distribution"
+    description = "Jar do app (classes + recursos) para o payload do .exe portable"
+    archiveFileName.set("webtv.jar")
+    // Vai direto para a pasta do payload (o launcher monta o classpath com
+    // este jar + `app/lib/*.jar`).
+    destinationDirectory.set(layout.buildDirectory.dir("portable/app"))
+    from(sourceSets["main"].output)
+    manifest {
+        attributes(
+            "Main-Class" to "com.webtv.MainKt",
+            "Implementation-Title" to "WebTV Desktop",
+            "Implementation-Version" to project.version.toString(),
+        )
+    }
+}
+
+tasks.register<Copy>("stagePortableApp") {
+    group = "distribution"
+    description = "Prepara app/lib/*.jar (dependencias) para o payload do .exe"
+    dependsOn("portableJar")
+    into(layout.buildDirectory.dir("portable/app/lib"))
+    from(configurations.runtimeClasspath)
+}
+
+tasks.register("printVersion") {
+    group = "help"
+    description = "Mostra a versao do app desktop"
+    doLast {
+        println(project.version.toString())
+    }
 }
