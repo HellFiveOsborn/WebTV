@@ -4,6 +4,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Auto-update: abrir o instalador do APK baixado (Android 8+; ignorado nas APIs 24/25) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Auto-update: notificacao de progresso do download no Android 13+ (exige pedido em runtime) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-feature
         android:name="android.software.leanback"
@@ -22,9 +26,12 @@
         android:theme="@style/Theme.WebTV"
         android:usesCleartextTraffic="true">
 
+        <!-- Padrao horizontal em todas as telas: a UX e de TV (D-pad, grade, player)
+             e nunca faz sentido em retrato; em TV o atributo e inofensivo -->
         <activity
             android:name=".SplashActivity"
             android:exported="true"
+            android:screenOrientation="landscape"
             android:theme="@style/Theme.WebTV.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -37,7 +44,20 @@
             android:name=".MainActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden"
+            android:screenOrientation="landscape"
             android:theme="@style/Theme.WebTV" />
+
+        <!-- Auto-update: expor o APK baixado (diretorio privado do app) ao instalador
+             via Uri de content:// — sem permissao de storage (scoped storage) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
     </application>
 

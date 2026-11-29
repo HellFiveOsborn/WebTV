@@ -21,8 +21,8 @@ android {
         applicationId = "com.webtv"
         minSdk = 24
         targetSdk = 34
-        versionCode = 9
-        versionName = "1.0.0"
+        versionCode = 10
+        versionName = "1.0.1"
 
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86")

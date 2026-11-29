@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Caminhos expostos pelo FileProvider (authorities: com.webtv.fileprovider)
+  para o sistema de auto-update. O APK deve ser baixado em um destes
+  direitorios privados (sem permissao de storage) e exposto via
+  FileProvider.getUriForFile() + grantUriPermission().
+-->
+<paths>
+    <!-- getCacheDir()/updates/ — recomendado para o APK de atualização -->
+    <cache-path
+        name="updates"
+        path="updates/" />
+
+    <!-- getFilesDir()/updates/ — alternativa (não limpo pelo sistema) -->
+    <files-path
+        name="files-updates"
+        path="updates/" />
+</paths>

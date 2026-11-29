@@ -3,6 +3,7 @@ package com.webtv
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -26,7 +27,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
@@ -58,6 +62,9 @@ class MainActivity : AppCompatActivity() {
     private val channelScripts = createLruMap<String, MutableList<Triple<String, String, String>>>(50)
     private val urlScripts = createLruMap<String, MutableList<Triple<String, String, String>>>(50)
     private val domainScripts = createLruMap<String, MutableList<Triple<String, String, String>>>(50)
+    // Handlers de document-start (rdcanais v2). O script do player precisa
+    // rodar DENTRO do iframe cross-origin antes do Clappr/P2P carregarem.
+    private val documentStartHandlers = mutableMapOf<String, ScriptHandler>()
     private var closeNavigationScheduled = false
     private var widgetChannelData: String? = null
 
@@ -83,6 +90,18 @@ class MainActivity : AppCompatActivity() {
         private const val START_URL = "https://hellfiveosborn.github.io/WebTV"
         private const val ASSET_DOMAIN = "appassets.androidplatform.net"
         private const val LRU_CAPACITY = 50
+
+        // rdcanais.cc / embedzaum.st: o stream vive num iframe cross-origin
+        // (temperosdatia.site / mastruzcomleite.site) que só entrega o HTML
+        // quando o request vem do parent. O script do player é registrado
+        // em document-start para esses dois hosts.
+        private const val RDCANAIS_SCRIPT_MARKER = "__webtv_rdcanais_v2"
+        private val RDCANAIS_PARENT_HOSTS = setOf("rdcanais.cc", "embedzaum.st")
+        private val RDCANAIS_PLAYER_DOMAINS = setOf("temperosdatia.site", "mastruzcomleite.site")
+        private val RDCANAIS_PLAYER_ORIGINS = setOf(
+            "https://temperosdatia.site",
+            "https://mastruzcomleite.site"
+        )
 
         private fun <K, V> createLruMap(capacity: Int): MutableMap<K, V> {
             return object : LinkedHashMap<K, V>(capacity, 0.75f, true) {
@@ -152,10 +171,45 @@ class MainActivity : AppCompatActivity() {
         webView.addJavascriptInterface(bridge!!, "WebTVBridge")
 
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                if (url == null) return
+                val host = hostOfUrl(url) ?: return
+                if (RDCANAIS_PARENT_HOSTS.contains(host)) {
+                    // Registra antes do iframe do player começar a carregar.
+                    WebTVLog.d("Main", "rdcanais parent page started: $url")
+                    ensureRdcanaisDocumentStartScripts()
+                }
+            }
+
+            private val AD_BLOCK_HOSTS = setOf(
+        "ay267.com", "www.ay267.com",
+        "pyppo.com", "www.pyppo.com",
+        "gfdkgdfkg.space", "www.gfdkgdfkg.space",
+        "deo.shopeemobile.com",
+        "shopee.com.br", "www.shopee.com.br",
+        "llvpn.com", "dtscout.com", "histats.com",
+        "afu.php"
+    )
+
             override fun shouldOverrideUrlLoading(
                 view: WebView?,
                 request: WebResourceRequest?
-            ): Boolean = false
+            ): Boolean {
+                val url = request?.url?.toString() ?: return false
+                val host = Uri.parse(url).host?.lowercase() ?: return false
+                WebTVLog.d("Main", "shouldOverrideUrlLoading: $url (host=$host)")
+                if (AD_BLOCK_HOSTS.any { host.contains(it) || host == it }) {
+                    WebTVLog.d("Main", "BLOCKED navigation to ad domain: $url")
+                    return true // bloqueia a navegação
+                }
+                // Permite intent:// para apps externos (mas bloqueia pyppo)
+                if (url.startsWith("intent://") && host.contains("pyppo")) {
+                    WebTVLog.d("Main", "BLOCKED intent to pyppo: $url")
+                    return true
+                }
+                return false
+            }
 
             override fun shouldInterceptRequest(
                 view: WebView?,
@@ -180,6 +234,10 @@ class MainActivity : AppCompatActivity() {
                     WebTVLog.d("Main", "Page changed: $previousUrl -> $url")
 
                     injectAppBridgeScript()
+                    // Instala os listeners do Kotlin ANTES de injetar o script
+                    // do player: o parent branch emite player:opened assim que
+                    // encontra o iframe, e o guard precisa estar ativo.
+                    injectEventListenerGuard()
 
                     if (activeChannelId != null) {
                         WebTVLog.d("Main", "Channel active ($activeChannelId), injecting into new page")
@@ -192,6 +250,15 @@ class MainActivity : AppCompatActivity() {
                             injectPreloadedScripts()
                         }
                     }
+                }
+
+                // Garante document-start scripts para rdcanais (player iframe)
+                // O cache é limpo na navegação anterior, re-registra aqui também
+                // para cobrir casos onde onPageStarted não dispara.
+                val host = url?.let { hostOfUrl(it) } ?: ""
+                if (RDCANAIS_PARENT_HOSTS.contains(host)) {
+                    WebTVLog.d("Main", "rdcanais parent page finished: $url, re-registrando document-start")
+                    ensureRdcanaisDocumentStartScripts()
                 }
                 injectEventListenerGuard()
             }
@@ -208,6 +275,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(consoleMessage: android.webkit.ConsoleMessage): Boolean {
+                WebTVLog.d("Console", "[${consoleMessage.messageLevel()}] ${consoleMessage.message()} (${consoleMessage.sourceId()}:${consoleMessage.lineNumber()})")
+                return true
+            }
+
             override fun onCreateWindow(
                 view: WebView?,
                 isDialog: Boolean,
@@ -448,6 +520,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         stopRamMonitor()
+        removeDocumentStartScripts()
         try {
             webView.stopLoading()
             (webView.parent as? ViewGroup)?.removeView(webView)
@@ -503,6 +576,7 @@ class MainActivity : AppCompatActivity() {
                 channelScripts.clear()
                 urlScripts.clear()
                 domainScripts.clear()
+                removeDocumentStartScripts()
                 scriptInjector?.injectedScriptIds?.clear()
                 assetLoader = null
                 preloadedScriptsPayload = null
@@ -752,6 +826,7 @@ window.WebTV.events.on('scripts:preloaded', (event) => {
         scriptInjector?.clearInjectedScripts()
         preloadedScriptsPayload = null
         scriptInjector?.injectedScriptIds?.clear()
+        removeDocumentStartScripts()
         closeNavigationScheduled = false
         WebTVLog.d("Main", "Navigated to home, reset injection state")
 
@@ -762,6 +837,7 @@ window.WebTV.events.on('scripts:preloaded', (event) => {
 
     fun clearInjectedScriptsCache() {
         scriptInjector?.clearInjectedScripts()
+        removeDocumentStartScripts()
         preloadedScriptsPayload = null
         WebTVLog.d("Main", "Script injection cache cleared")
     }
@@ -899,8 +975,75 @@ window.WebTV.events.on('scripts:preloaded', (event) => {
         urlScripts.getOrPut(url) { mutableListOf() }.add(Triple(scriptId, name, code))
     }
 
+    private fun hostOfUrl(url: String): String? {
+        return try {
+            java.net.URI(url).host?.lowercase()?.removePrefix("www.")
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     fun storeDomainScript(domain: String, scriptId: String, name: String, code: String) {
         domainScripts.getOrPut(domain) { mutableListOf() }.add(Triple(scriptId, name, code))
+
+        val normalized = domain.lowercase().removePrefix("www.")
+        if (RDCANAIS_PLAYER_DOMAINS.contains(normalized) && code.contains(RDCANAIS_SCRIPT_MARKER)) {
+            // Registra já no recebimento do gist: o clique no canal navega
+            // em seguida e o onPageStarted do parent pode vir depois.
+            registerRdcanaisDocumentStartScript(scriptId, name, code)
+        }
+    }
+
+    /**
+     * Procura o script do rdcanais v2 entre os scripts indexados por
+     * domínio e registra em document-start para os hosts do player.
+     *
+     * Sem isso o script injetado no parent não alcança o iframe
+     * cross-origin: `evaluateJavascript` só atinge o frame principal.
+     */
+    private fun ensureRdcanaisDocumentStartScripts() {
+        for (domain in RDCANAIS_PLAYER_DOMAINS) {
+            val scripts = domainScripts[domain] ?: continue
+            for ((scriptId, name, code) in scripts) {
+                if (code.contains(RDCANAIS_SCRIPT_MARKER)) {
+                    registerRdcanaisDocumentStartScript(scriptId, name, code)
+                }
+            }
+        }
+    }
+
+    private fun registerRdcanaisDocumentStartScript(scriptId: String, name: String, code: String) {
+        if (documentStartHandlers.containsKey(scriptId)) return
+
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebTVLog.w("Main", "DOCUMENT_START_SCRIPT indisponível; iframe do rdcanais não receberá o script")
+            return
+        }
+
+        try {
+            val handler = WebViewCompat.addDocumentStartJavaScript(
+                webView,
+                code,
+                RDCANAIS_PLAYER_ORIGINS
+            )
+            documentStartHandlers[scriptId] = handler
+            WebTVLog.d("Main", "Document-start registrado: '$name' ($scriptId) -> $RDCANAIS_PLAYER_ORIGINS")
+        } catch (e: Exception) {
+            WebTVLog.e("Main", "Falha ao registrar document-start '$name'", e)
+        }
+    }
+
+    private fun removeDocumentStartScripts() {
+        if (documentStartHandlers.isEmpty()) return
+        for ((scriptId, handler) in documentStartHandlers) {
+            try {
+                handler.remove()
+                WebTVLog.d("Main", "Document-start removido: $scriptId")
+            } catch (e: Exception) {
+                WebTVLog.e("Main", "Falha ao remover document-start: $scriptId", e)
+            }
+        }
+        documentStartHandlers.clear()
     }
 
     private fun injectChannelScripts(url: String) {
