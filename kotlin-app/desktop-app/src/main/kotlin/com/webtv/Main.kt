@@ -303,6 +303,24 @@ class WebTVDesktopApp {
         }
         controller?.destroy()
         Win32.ole32.CoUninitialize()
+
+        // Encerra o processo: se sobrar qualquer thread nao-daemon, o
+        // `exit` trava (e o launcher nunca libera o mutex de instancia
+        // unica, fazendo a proxima abertura acusar "ja esta aberto").
+        // O watchdog da o `halt` nesse caso.
+        WebTVLog.d("Main", "Loop de mensagens encerrado - finalizando o processo")
+        System.out.flush()
+        System.err.flush()
+        val watchdog = Thread({
+            try {
+                Thread.sleep(3_000)
+                Runtime.getRuntime().halt(0)
+            } catch (_: Throwable) {
+            }
+        }, "webtv-exit-watchdog")
+        watchdog.isDaemon = true
+        watchdog.start()
+        System.exit(0)
     }
 
     private companion object {

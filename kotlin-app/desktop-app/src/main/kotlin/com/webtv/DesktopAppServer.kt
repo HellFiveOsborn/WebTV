@@ -115,6 +115,26 @@ object DesktopAppServer {
         return port
     }
 
+    /**
+     * Para o servidor.
+     *
+     * Obrigatorio no fechamento: o `HttpServer` do JDK cria um thread
+     * **nao-daemon** (`ServerImpl$Dispatcher`) - enquanto ele vive, a JVM
+     * nao encerra mesmo com `main` de retorno, e o processo fica preso
+     * (o launcher nunca sai do `WaitForExit`).
+     */
+    @Synchronized
+    fun stop() {
+        val running = server ?: return
+        server = null
+        try {
+            running.stop(0)
+            WebTVLog.d("Main", "Servidor local do app parado")
+        } catch (e: Throwable) {
+            WebTVLog.w("Main", "Falha ao parar o servidor local: ${e.message}")
+        }
+    }
+
     /** URL base do app local (a grade de canais). */
     fun baseUrl(): String = "http://127.0.0.1:$port/"
 

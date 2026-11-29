@@ -104,6 +104,7 @@ abstract class BaseWebTVController(
     fun destroy() {
         removeDocumentStartScripts()
         webView.destroy()
+        stopLocalServers()
         activeChannelId = null
         activeChannelName = null
         preloadedScriptsPayload = null
@@ -111,6 +112,26 @@ abstract class BaseWebTVController(
         channelScripts.clear()
         urlScripts.clear()
         domainScripts.clear()
+    }
+
+    /**
+     * Para os tres servidores HTTP locais.
+     *
+     * Sem isso o app "morre" na tela mas **o processo continua vivo**: o
+     * `HttpServer` do JDK sobe um `ServerImpl$Dispatcher` nao-daemon, e a
+     * JVM so encerra quando todas as threads nao-daemon acabam. O launcher
+     * fica entao preso no `WaitForExit` segurando o mutex de instancia
+     * unica - e a proxima abertura exibe "O WebTV ja esta aberto" mesmo
+     * com nenhuma janela na tela.
+     */
+    private fun stopLocalServers() {
+        try {
+            DesktopAppServer.stop()
+            LocalImageServer.stop()
+            PlayerProxyServer.stop()
+        } catch (e: Throwable) {
+            WebTVLog.w("Main", "Falha ao parar os servidores locais: ${e.message}")
+        }
     }
 
     /**

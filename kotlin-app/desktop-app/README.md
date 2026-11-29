@@ -195,3 +195,4 @@ O `runProbeChannel` aceita `-Dwebtv.probe.channel=record` para escolher o canal 
 - **Cache**: o WebView2 nao expoe a limpeza de cache do WebView (`clearCache()` e no-op).
 - **Sem binding oficial**: qualquer mudanca na API do WebView2 exige conferir os indices de vtable em `WebView2Vtable.kt` (extraidos do `WebView2.h` oficial — ver `tools/dump_vtable.py`).
 - O proxy local de player/HLS (`PlayerProxyServer`) e **opcional** e nao e o caminho padrao: o player roda no iframe cross-origin nativo.
+- **Instancia unica**: o `.exe` usa um mutex (`Local\WebTVDesktopApp`) - com o app aberto, um segundo clique apenas avisa. Fechar a janela encerra o processo por completo (os tres servidores HTTP locais sao parados; o `ServerImpl$Dispatcher` do JDK e nao-daemon e seguraria a JVM), entao a proxima abertura abre normalmente.

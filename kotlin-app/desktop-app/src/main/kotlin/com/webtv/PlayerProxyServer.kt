@@ -139,6 +139,23 @@ object PlayerProxyServer {
         return port
     }
 
+    /**
+     * Para o proxy de player/HLS (mesmo motivo de [DesktopAppServer.stop]:
+     * o dispatcher do JDK nao e daemon e segura a JVM).
+     */
+    @Synchronized
+    fun stop() {
+        val running = serverRef ?: return
+        serverRef = null
+        server = null
+        try {
+            running.stop(0)
+            WebTVLog.d("Main", "Proxy de player/HLS parado")
+        } catch (e: Throwable) {
+            WebTVLog.w("Main", "Falha ao parar o proxy: ${e.message}")
+        }
+    }
+
     /** URL local equivalente à URL original (player ou página pai). */
     fun localUrlFor(url: String): String {
         start()

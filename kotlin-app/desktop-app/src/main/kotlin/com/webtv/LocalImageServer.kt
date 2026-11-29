@@ -105,6 +105,24 @@ object LocalImageServer {
         return port
     }
 
+    /**
+     * Para o servidor de imagens.
+     *
+     * Mesmo motivo do [DesktopAppServer.stop]: o `ServerImpl$Dispatcher`
+     * do JDK e um thread nao-daemon e segura a JVM viva.
+     */
+    @Synchronized
+    fun stop() {
+        val running = server ?: return
+        server = null
+        try {
+            running.stop(0)
+            WebTVLog.d("Main", "Servidor local de imagens parado")
+        } catch (e: Throwable) {
+            WebTVLog.w("Main", "Falha ao parar o servidor de imagens: ${e.message}")
+        }
+    }
+
     /** URL base para as imagens convertidas. */
     fun baseUrl(): String = "http://127.0.0.1:$port/img/"
 
