@@ -36,6 +36,8 @@ object WebView2Vtable {
     const val CORE_POST_WEB_MESSAGE_AS_JSON = 32
     const val CORE_ADD_WEB_MESSAGE_RECEIVED = 34
     const val CORE_GET_BROWSER_PROCESS_ID = 37
+    const val CORE_GET_CAN_GO_BACK = 38
+    const val CORE_GO_BACK = 40
     const val CORE_ADD_NEW_WINDOW_REQUESTED = 44
     const val CORE_ADD_DOCUMENT_TITLE_CHANGED = 46
     const val CORE_GET_DOCUMENT_TITLE = 48

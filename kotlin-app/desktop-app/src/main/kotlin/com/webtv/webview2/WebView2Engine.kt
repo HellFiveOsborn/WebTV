@@ -108,6 +108,30 @@ class WebView2Engine private constructor(
     }
 
     /**
+     * true se existe historico para voltar.
+     *
+     * `get_CanGoBack` (slot 38) devolve o `BOOL` por um parametro de
+     * saida - por isso o buffer de 4 bytes.
+     */
+    fun canGoBack(): Boolean {
+        return try {
+            val out = com.sun.jna.Memory(4)
+            val hr = core.call(WebView2Vtable.CORE_GET_CAN_GO_BACK, out)
+            hr == HResult.S_OK && out.getInt(0) != 0
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /** Volta para a pagina anterior do historico. */
+    fun goBack() {
+        val hr = core.call(WebView2Vtable.CORE_GO_BACK)
+        if (hr != HResult.S_OK) {
+            WebTVLog.w("Main", "WebView2.GoBack falhou (hr=0x${hr.toUInt().toString(16)})")
+        }
+    }
+
+    /**
      * Executa JavaScript no frame principal.
      *
      * O WebView2 devolve o resultado **serializado em JSON** (igual ao

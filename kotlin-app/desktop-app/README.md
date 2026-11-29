@@ -2,7 +2,7 @@
 
 Port desktop do WebTV, reaproveitando a arquitetura do app Android: **WebView + injeção de scripts + comunicação por eventos**. Projeto Gradle **isolado** (`kotlin-app/desktop-app/`) — não altera o build Android de produção.
 
-O app é uma janela normal do Windows (com barra de título), embarcando o **Microsoft Edge WebView2** (Chromium) como motor de WebView.
+O app é uma janela normal do Windows (com barra de título própria, onde ficam os botões de **voltar** e **recarregar** ao lado do título), embarcando o **Microsoft Edge WebView2** (Chromium) como motor de WebView.
 
 ## Arquitetura
 
@@ -20,7 +20,8 @@ src/main/kotlin/com/webtv/
 ├── PlayerProxyServer.kt       # Proxy de player/HLS **opt-in** (legado; não é o caminho padrão)
 ├── win32/                     # Interop Win32 + COM
 │   ├── Win32Api.kt            # user32/ole32 (JNA)
-│   ├── NativeWindow.kt        # Janela decorada, resize, ciclo de vida
+│   ├── NativeWindow.kt        # Janela decorada + barra de titulo propria (WM_NCCALCSIZE)
+│   ├── NavButton.kt           # Botoes de icone da barra de titulo (voltar/recarregar)
 │   ├── AppIcon.kt             # Icone do app (.ico extraido dos recursos)
 │   ├── UiDispatcher.kt        # Fila de acoes na thread da UI
 │   └── ComInterop.kt          # COM minimo: ComPtr (vtable), ComObject (handlers)
@@ -61,6 +62,30 @@ usuario clica no canal -> channel:clicked
 ```
 
 O shim `desktop-webview2-bridge.js` recria **o mesmo contrato** do `WebTVBridge` do Android (`window.WebTVBridge.onXxx(payload)`), entao o frontend v2 nao muda nada.
+
+## Barra de título (voltar / recarregar)
+
+Os botões de navegação ficam **na barra de título do Windows**, ao lado do título — como em um navegador:
+
+- **voltar**: fecha o canal aberto ou volta no histórico do WebView (fica apagado quando não há o que voltar);
+- **recarregar**: recarrega a página (chama `prepareForReload()`, que reinjeta os listeners da Events API);
+- atalhos: **ESC** e **Alt+←** voltam, **F5** recarrega.
+
+Os botões são ícones (fonte *Segoe MDL2 Assets*, padrão do Windows 11) e acompanham o tema do sistema: `#F3F3F3`/texto preto no claro, `#202020`/texto branco no escuro.
+
+### Por que a barra é desenhada pelo app
+
+No Windows 11 o DWM desenha a caption por cima de tudo e **ignora** o que o app pinta no `WM_NCPAINT` (testado nesta máquina: a pintura acontece, mas não aparece na tela — `DWMWA_ALLOW_NCPAINT` também não resolve). A solução é a mesma de Chrome/Edge/VS Code:
+
+1. `WM_NCCALCSIZE` devolve `0` — a área cliente passa a cobrir a janela inteira (maximizada, o retângulo é reduzido pelo frame invisível, senão o conteúdo é cortado);
+2. `WM_PAINT` desenha a barra: fundo, ícone do app, título e os botões;
+3. `WM_NCHITTEST` mantém o comportamento nativo:
+   - cantos/bordas → `HTLEFT`/`HTTOP`/... (redimensionar);
+   - **minimizar/maximizar/fechar** → `HTMINBUTTON`/`HTMAXBUTTON`/`HTCLOSE` (o Windows trata o clique, mantém o Snap Layouts no maximizar e o cursor certo); os botões são desenhados pelo app, então a ação em si é disparada em `WM_NCLBUTTONUP`;
+   - barra vazia → `HTCAPTION` (arrastar, duplo clique maximiza, menu do sistema com o botão direito);
+   - área dos botões de navegação → `HTCLIENT` (o clique chega em `WM_LBUTTONUP` e não vira arraste).
+
+O WebView2 começa **abaixo** da barra (`topInset`), então nenhum conteúdo passa por baixo.
 
 ## Por que WebView2 (e nao JavaFX WebKit nem JCEF)
 

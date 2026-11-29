@@ -113,6 +113,25 @@ abstract class BaseWebTVController(
         domainScripts.clear()
     }
 
+    /**
+     * Prepara o controller para um **recarregamento manual** da pagina.
+     *
+     * ## Por que precisa disso
+     *
+     * O `onPageFinished` so reinjeta o bridge e os scripts quando a URL
+     * **muda** (`url != currentPageUrl`). Num reload a URL e a mesma,
+     * mas o documento e **novo** - o `window.WebTV.events` e os listeners
+     * do Events API renascem do zero. Sem zerar o estado aqui, o reload
+     * deixaria o app sem eventos (a grade apareceria, mas nenhum clique
+     * chegaria ao Kotlin).
+     */
+    fun prepareForReload() {
+        WebTVLog.d("Main", "Reload manual: reinjetando bridge e scripts")
+        currentPageUrl = null
+        listenerGuardInstalled = false
+        webView.injectedScriptIds.clear()
+    }
+
     fun onPageStarted(url: String) {
         val host = hostOfUrl(url) ?: return
         if (host in rdcanaisParentHosts) {

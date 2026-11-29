@@ -2,6 +2,7 @@ package com.webtv
 
 import com.sun.jna.platform.win32.WinDef.HWND
 import com.webtv.webview2.WebView2Engine
+import com.webtv.win32.Win32
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.File
@@ -98,9 +99,24 @@ class WebView2Wrapper : WebViewWrapper {
                     else WebTVLog.d("Main", "Popup bloqueado (ad domain): $url")
                 }
                 created.onAcceleratorKey = { key ->
-                    if (key == VK_ESCAPE) {
-                        WebTVLog.d("Main", "ESC pressionado")
-                        controller?.onBackPressed()
+                    when (key) {
+                        VK_ESCAPE -> {
+                            WebTVLog.d("Main", "ESC pressionado")
+                            controller?.onBackPressed()
+                        }
+
+                        VK_F5 -> {
+                            WebTVLog.d("Main", "F5 pressionado")
+                            reloadPage()
+                        }
+
+                        VK_LEFT -> {
+                            // Alt+Left = voltar (como no navegador).
+                            if (isAltPressed()) {
+                                WebTVLog.d("Main", "Alt+Left pressionado")
+                                goBackOrClose()
+                            }
+                        }
                     }
                 }
                 // Bounds iniciais + resize.
@@ -117,17 +133,32 @@ class WebView2Wrapper : WebViewWrapper {
         )
     }
 
+    /**
+     * Altura da barra de titulo desenhada pelo app.
+     *
+     * O webview comeca **abaixo** dela (a caption faz parte da area cliente
+     * no modo `customFrame`).
+     */
+    var topInset: Int = 0
+
     /** Ajusta o webview ao tamanho da janela. */
     fun resize(width: Int, height: Int) {
         val current = engine ?: return
-        current.setBounds(0, 0, width, height)
+        current.setBounds(0, topInset, width, (height - topInset).coerceAtLeast(1))
         current.notifyParentPositionChanged()
     }
 
     private fun applyBounds(parent: HWND) {
         val current = engine ?: return
         if (System.getProperty("webtv.skipBounds") == "true") return
-        current.setBounds(0, 0, 1280, 720)
+        // A area cliente real (e nao um valor fixo): a janela tem borda e
+        // barra de titulo, e um webview maior que a area cliente transborda
+        // por baixo da barra.
+        val rect = com.sun.jna.platform.win32.WinDef.RECT()
+        Win32.user32.GetClientRect(parent, rect)
+        val width = rect.right - rect.left
+        val height = (rect.bottom - rect.top - topInset).coerceAtLeast(1)
+        current.setBounds(0, topInset, width, height)
         current.setVisible(true)
     }
 
@@ -269,6 +300,49 @@ class WebView2Wrapper : WebViewWrapper {
 
     override fun currentUrl(): String? = engine?.currentUrl
 
+    // ------------------------------------------------------------------
+    // Navegacao (voltar / recarregar)
+    // ------------------------------------------------------------------
+
+    /** true se existe historico para voltar no webview. */
+    fun canGoBack(): Boolean = engine?.canGoBack() == true
+
+    /**
+     * Volta no historico do webview.
+     *
+     * Se nao houver historico, delega ao controller (fecha o canal ou
+     * volta para a grade) - o mesmo comportamento do botao "voltar".
+     */
+    fun goBackOrClose() {
+        if (canGoBack()) {
+            WebTVLog.d("Main", "Voltando no historico do webview")
+            engine?.goBack()
+        } else {
+            controller?.onBackPressed()
+        }
+    }
+
+    /**
+     * Recarrega a pagina atual.
+     *
+     * O controller e avisado antes do reload: o `onPageFinished` so
+     * reinjeta o bridge e os scripts quando a URL **muda** - e num reload
+     * a URL e a mesma, entao sem esse aviso os eventos do Events API
+     * morreriam (o documento novo nasce sem os listeners).
+     */
+    fun reloadPage() {
+        val current = engine ?: return
+        WebTVLog.d("Main", "Recarregando a pagina")
+        controller?.prepareForReload()
+        current.reload()
+    }
+
+    /** true se a tecla ALT esta pressionada. */
+    private fun isAltPressed(): Boolean {
+        val state = Win32.user32.GetKeyState(VK_MENU).toInt()
+        return (state and 0x8000) != 0
+    }
+
     override fun addDocumentStartScript(
         scriptId: String,
         code: String,
@@ -396,6 +470,9 @@ class WebView2Wrapper : WebViewWrapper {
         private const val BRIDGE_SCRIPT_ID = "__webtv_webview2_bridge"
 
         private const val VK_ESCAPE = 0x1B
+        private const val VK_F5 = 0x74
+        private const val VK_LEFT = 0x25
+        private const val VK_MENU = 0x12
 
         /** Conteúdo do shim do bridge (carregado do classpath). */
         private val bridgeShim: String by lazy {
