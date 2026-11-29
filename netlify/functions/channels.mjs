@@ -1,17 +1,15 @@
 /**
- * Netlify Function: API do catalogo de canais do WebTV v2.
+ * Netlify Function: catalogo v1 (fonte `api.reidoscanais.im`).
  *
- * ## Por que uma Function
- *
- * O frontend v2 e estatico (GitHub Pages) e o site de origem
- * (`embedcanais.online`) nao envia headers CORS. A Function busca o
- * HTML no servidor (sem Same-Origin Policy) e devolve JSON limpo com
- * `Access-Control-Allow-Origin: *`.
+ * A rota publica `/channels` continua igual; o que muda e a fonte: agora
+ * vem da API JSON publica `api.reidoscanais.im` em vez do HTML de
+ * `embedcanais.online` (que ficou na rota `/v2`). O schema devolvido e o
+ * mesmo de sempre - so a origem dos dados trocou.
  *
  * ## Rotas
  *
  *   GET /channels          -> catalogo completo (JSON)
- *   GET /channels?fresh=1  -> ignora o cache e re-busca o site
+ *   GET /channels?fresh=1  -> ignora o cache e re-busca a API
  *   GET /health            -> status do servico
  *   OPTIONS *              -> preflight (204 + headers CORS)
  *
@@ -20,22 +18,21 @@
  *
  * ## Logica compartilhada
  *
- * Toda a rota/cache/CORS vem de `backend/catalogApi.mjs` - o mesmo
- * modulo do servidor Node. Assim os dois runtimes respondem igual.
+ * Toda a rota/cache/CORS/mapeamento vem de `backend/reidoscanaisApi.mjs`
+ * (o mesmo modulo do servidor Node). Assim os dois runtimes respondem igual.
  *
  * ## Cache
  *
  * O cache vive em memoria da instancia (warm start). Em runtime
  * serverless a instancia pode ser descartada, entao o cache e
- * melhor-esforco: o TTL evita martelar o site de origem, mas nao e
- * garantia de persistencia. O frontend v2 tem cache proprio
- * (IndexedDB/localStorage) e um snapshot de build como ultima via.
+ * melhor-esforco: o TTL evita martelar a API de origem, mas nao e
+ * garantia de persistencia. Se a API falhar e existir cache, a resposta
+ * sai com `"stale": true` e `warning`; sem cache, 502.
  */
 
-import { createCatalogCache, handleRequest } from '../../backend/catalogApi.mjs'
+import { CORS_HEADERS, createCatalogCache } from '../../backend/catalogApi.mjs'
+import { handleReidoscanaisRequest } from '../../backend/reidoscanaisApi.mjs'
 
-const SOURCE_URL =
-  process.env.EMBEDCANAIS_SOURCE_URL || 'https://embedcanais.online/'
 const CACHE_TTL_MS = Number(process.env.CACHE_TTL_MS || 10 * 60 * 1000)
 const UPSTREAM_TIMEOUT_MS = Number(process.env.UPSTREAM_TIMEOUT_MS || 15000)
 
@@ -46,12 +43,11 @@ export default async (req, context) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`)
 
   try {
-    const { status, body, headers } = await handleRequest({
+    const { status, body, headers } = await handleReidoscanaisRequest({
       method: req.method,
       url,
       cache,
-      sourceUrl: SOURCE_URL,
-      ttlMs: CACHE_TTL_MS,
+      prefix: '',
       timeoutMs: UPSTREAM_TIMEOUT_MS,
     })
 

@@ -1,14 +1,19 @@
 # Backend WebTV - proxy do catalogo
 
-Busca a listagem de canais em `https://embedcanais.online/` e devolve
-**JSON limpo com CORS liberado**.
+Duas fontes de catalogo no mesmo backend (fontes invertidas em relacao ao contrato original):
 
-- **Producao:** Netlify Function em `netlify/functions/channels.mjs`
-  -> <https://webtv-api.netlify.app/channels>
+- **v1:** consome a API JSON `https://api.reidoscanais.im/` (mesmo schema do catalogo, com CORS liberado).
+- **v2:** busca a listagem em `https://embedcanais.online/` (HTML raspado) e devolve o mesmo schema em `/v2`.
+
+- **Producao:** Netlify Functions em `netlify/functions/channels.mjs` (v1) e
+  `netlify/functions/channels-v2.mjs` (v2)
+  -> <https://webtv-api.netlify.app/channels> e
+  <https://webtv-api.netlify.app/v2/channels>
 - **Dev / container:** `backend/server.mjs` (Node puro, porta 8080)
 
 Os dois runtimes usam a **mesma logica** de rota/cache/CORS em
-`backend/catalogApi.mjs`; o parser e unico em `shared/parseEmbedcanais.mjs`.
+`backend/reidoscanaisApi.mjs` (v1) e `backend/catalogApi.mjs` (v2); o parser
+embedcanais e unico em `shared/parseEmbedcanais.mjs`.
 
 ## Por que existe
 
@@ -28,9 +33,13 @@ de CORS na saida) e resolve o problema de vez.
 
 | Rota | Descricao |
 |---|---|
-| `GET /channels` | Catalogo completo em JSON |
-| `GET /channels?fresh=1` | Ignora o cache e re-busca o site |
-| `GET /health` | Status (canais em cache, idade do cache) |
+| `GET /channels` | Catalogo v1 (api.reidoscanais.im) em JSON |
+| `GET /channels?fresh=1` | Ignora o cache e re-busca a API |
+| `GET /health` | Status do v1 (canais em cache, idade do cache) |
+| `GET /v2` | Catalogo v2 completo em JSON (atalho) |
+| `GET /v2/channels` | Catalogo v2 (embedcanais.online) em JSON |
+| `GET /v2/channels?fresh=1` | Ignora o cache e re-busca o site |
+| `GET /v2/health` | Status do v2 |
 | `OPTIONS *` | Preflight -> 204 + headers CORS |
 
 ### Resposta de `/channels`
@@ -38,25 +47,56 @@ de CORS na saida) e resolve o problema de vez.
 ```json
 {
   "generatedAt": "2026-11-03T20:10:00.000Z",
-  "source": "https://embedcanais.online/",
+  "source": "https://api.reidoscanais.im/",
   "cached": false,
-  "count": 156,
+  "count": 112,
   "categories": ["Canais Abertos", "Variedades", "..."],
   "categoryOrder": ["..."],
-  "categoryLabels": { "Variedades": "Entretenimento" },
+  "categoryLabels": {},
   "channels": [
     {
       "id": 1,
-      "slug": "amazonprimevideo",
-      "name": "Amazon Prime",
-      "category": "Esportes",
-      "href": "https://embedcanaisdetv.xyz/e/index.php?canal=amazonprimevideo/",
-      "image": "https://1.embedcanaisdetv.com/images/amazonprimevideo.png",
+      "slug": "adultswim",
+      "name": "Adult Swim",
+      "category": "Entretenimento",
+      "href": "https://rdcanais.cc/adultswim",
+      "image": "https://logocanais.pics/imagens/adultswim.png",
       "iframe": "<iframe src=\"...\" ...></iframe>"
     }
   ]
 }
 ```
+
+## Catalogo v2 (`/v2`)
+
+Fonte: <https://embedcanais.online/> (HTML raspado, o mesmo parser de sempre).
+O catalogo v1 (`/channels`) passou a usar a API JSON publica
+<https://api.reidoscanais.im/>. O schema e **identico** nos dois, entao o app
+so troca a base:
+
+```
+https://webtv-api.netlify.app       -> catalogo v1 (api.reidoscanais.im)
+https://webtv-api.netlify.app/v2    -> catalogo v2 (embedcanais.online)
+```
+
+O app acrescenta `/channels` a base (`lib/apiUrl.ts`), logo o endpoint efetivo
+do v2 e `/v2/channels`.
+
+Mapeamento da API (v1) -> contrato:
+
+| Contrato | Origem |
+|---|---|
+| `id` | sequencial 1..N (ordem da API; o ranking usa a ordem) |
+| `slug` | `id` da API (ex.: `adultswim`) |
+| `name` | `name` |
+| `category` | `category` |
+| `href` | `embeds[0].embed_url` |
+| `image` | `logo_url` |
+| `iframe` | tag `<iframe>` montada a partir do `href` |
+
+Canais sem `embed_url` sao descartados. As categorias seguem
+`/channels/categories`; categorias presentes nos canais mas ausentes na lista
+entram no fim, em ordem alfabetica (mesma regra do parser v2).
 
 ## Comportamento
 
@@ -75,6 +115,9 @@ de CORS na saida) e resolve o problema de vez.
 | `CACHE_TTL_MS` | `600000` | TTL do cache (10 min) |
 | `UPSTREAM_TIMEOUT_MS` | `15000` | Timeout da consulta ao site |
 
+O catalogo v2 usa URLs fixas (`https://api.reidoscanais.im/channels` e
+`/channels/categories`); nao ha variavel de ambiente para a fonte v2.
+
 ## Rodar local
 
 ```powershell
@@ -89,21 +132,28 @@ docker run -p 8080:8080 webtv-backend
 ## Testes
 
 ```powershell
-Set-Location ./backend; node --test tests/server.test.mjs
+Set-Location ./backend
+node --test tests/server.test.mjs
+node --test tests/reidoscanais.test.mjs
 ```
 
-Cobrem: `/health`, `/channels` com CORS, preflight `OPTIONS`, 404 e 502 com
-upstream invalido.
+O v1 cobre `/health`, `/channels` com CORS, preflight `OPTIONS`, 404 e 502 com
+upstream invalido. O v2 cobre o mapeamento da API, cache (fresh/force/stale),
+roteamento de `/v2/*` e uma integracao real (marcada como skip se a API estiver
+fora do ar).
 
 ## Deploy no Netlify (producao)
 
 > **Status: no ar.** Projeto `webtv-api`, time `hellfiveosborn`.
-> URL publica: `https://webtv-api.netlify.app` (rotas `/channels` e `/health`).
+> URL publica: `https://webtv-api.netlify.app`. Mapeamento atual (invertido):
+> - v1 (`/channels`, `/health`): fonte `api.reidoscanais.im` (API JSON).
+> - v2 (`/v2/channels`, `/v2/health`): fonte `embedcanais.online` (HTML raspado).
 
-A Function e `netlify/functions/channels.mjs`; o `netlify.toml` na raiz mapeia
-`/channels`, `/channels/*` e `/health` para ela. Toda a logica vem de
-`backend/catalogApi.mjs` (o mesmo modulo do servidor Node), empacotada pelo
-esbuild do Netlify.
+As Functions sao `netlify/functions/channels.mjs` (v1) e
+`netlify/functions/channels-v2.mjs` (v2); o `netlify.toml` na raiz mapeia
+`/channels`, `/channels/*`, `/health`, `/v2` e `/v2/*`. Toda a logica vem de
+`backend/reidoscanaisApi.mjs` (v1) e `backend/catalogApi.mjs` (v2) (os mesmos modulos do
+servidor Node), empacotada pelo esbuild do Netlify.
 
 ```powershell
 # deploy manual (CLI ja autenticada)
@@ -112,6 +162,8 @@ netlify deploy --prod --dir "netlify\static" --functions "netlify\functions"
 # validar
 Invoke-WebRequest https://webtv-api.netlify.app/health
 Invoke-WebRequest https://webtv-api.netlify.app/channels
+Invoke-WebRequest https://webtv-api.netlify.app/v2/health
+Invoke-WebRequest https://webtv-api.netlify.app/v2/channels
 ```
 
 ## Deploy na Suga (legado)

@@ -89,7 +89,8 @@ test('backend: /channels traz o catalogo com CORS', async t => {
   assert.ok(body.count > 50, `esperava >50 canais, veio ${body.count}`)
   assert.ok(Array.isArray(body.categories))
   assert.ok(body.categories.length > 0)
-  assert.equal(body.source, 'https://embedcanais.online/')
+  // Agora /channels e a v1, servida pela API publica api.reidoscanais.im.
+  assert.equal(body.source, 'https://api.reidoscanais.im/')
 
   for (const ch of body.channels) {
     assert.ok(ch.name, `canal sem nome: ${JSON.stringify(ch)}`)
@@ -123,11 +124,13 @@ test('backend: rota desconhecida devolve 404 em JSON', async t => {
 })
 
 test('backend: com upstream invalido devolve 502 (sem cache)', async t => {
+  // O catalogo v2 (embedcanais) agora aceita override por env var.
   const child = startBackend({ EMBEDCANAIS_SOURCE_URL: 'https://localhost:9/nao-existe' })
   t.after(() => stop(child))
   assert.ok(await waitReady())
 
-  const res = await fetch(`${BASE}/channels`)
+  // V2 = embedcanais.online, entao e a rota /v2 que deve falhar.
+  const res = await fetch(`${BASE}/v2/channels`)
   assert.equal(res.status, 502)
   const body = await res.json()
   assert.ok(body.error)

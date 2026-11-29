@@ -20,6 +20,10 @@ WORKDIR /app
 COPY backend/package.json ./package.json
 COPY backend/server.mjs ./server.mjs
 
+# Logica compartilhada das rotas (v1 e v2)
+COPY backend/catalogApi.mjs ./catalogApi.mjs
+COPY backend/reidoscanaisApi.mjs ./reidoscanaisApi.mjs
+
 # Parser compartilhado (fonte unica de verdade com o frontend)
 COPY shared/parseEmbedcanais.mjs ../shared/parseEmbedcanais.mjs
 

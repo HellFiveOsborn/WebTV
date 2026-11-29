@@ -54,14 +54,19 @@
   <body>
     <main>
       <h1>Web<span>TV</span> API</h1>
-      <p>Proxy do catalogo de canais. Resolve o CORS de <code>embedcanais.online</code> para o frontend estatico.</p>
+      <p>Catalogo de canais em JSON, com CORS liberado, para o frontend estatico.</p>
       <div class="card">
-        <small>CATALOGO</small>
+        <small>CATALOGO V1 &middot; api.reidoscanais.im</small>
         <code>GET /channels</code>
         <code>GET /channels?fresh=1</code>
+        <small>CATALOGO V2 &middot; embedcanais.online</small>
+        <code>GET /v2/channels</code>
+        <code>GET /v2/channels?fresh=1</code>
         <small>STATUS</small>
         <code>GET /health</code>
+        <code>GET /v2/health</code>
         <p style="margin-bottom: 0">
+          <a href="/v2/channels">Abrir /v2/channels</a> &middot;
           <a href="/channels">Abrir /channels</a> &middot;
           <a href="https://hellfiveosborn.github.io/WebTV/v2/">Abrir o WebTV v2</a>
         </p>

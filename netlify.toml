@@ -47,6 +47,20 @@
   status = 200
   force = true
 
+# Catalogo v2 (fonte: api.reidoscanais.im).
+# `/v2` e `/v2/*` vao para a Function v2; o app usa `/v2/channels`.
+[[redirects]]
+  from = "/v2"
+  to = "/.netlify/functions/channels-v2"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/v2/*"
+  to = "/.netlify/functions/channels-v2"
+  status = 200
+  force = true
+
 # Qualquer outra rota: 404 em JSON (mesmo contrato da Function).
 [[redirects]]
   from = "/*"

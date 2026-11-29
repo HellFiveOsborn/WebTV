@@ -233,6 +233,8 @@ export function healthResponse({ cache, sourceUrl }) {
  * @param {number} [options.ttlMs]
  * @param {number} [options.timeoutMs]
  * @param {typeof fetch} [options.fetchImpl]
+ * @param {Set<string>} [options.channelsPaths] caminhos que servem o catalogo
+ * @param {Set<string>} [options.healthPaths] caminho que serve o status
  * @returns {Promise<{status: number, body: object | null, headers: object}>}
  */
 export async function handleRequest({
@@ -243,6 +245,8 @@ export async function handleRequest({
   ttlMs = 10 * 60 * 1000,
   timeoutMs = 15000,
   fetchImpl = fetch,
+  channelsPaths = new Set(['/channels', '/v1/channels']),
+  healthPaths = new Set(['/health']),
 }) {
   const pathname = url.pathname.replace(/\/+$/, '') || '/'
 
@@ -258,8 +262,9 @@ export async function handleRequest({
     }
   }
 
-  // `/channels` (a API publica) e `/v1/channels` (alias).
-  if (pathname === '/channels' || pathname === '/v1/channels') {
+  // Rotas configuraveis (publicas: `/channels` e `/v1/channels`; a Function
+  // v2 usa `/v2/channels`). Os caminhos vem de `channelsPaths`/`healthPaths`.
+  if (channelsPaths.has(pathname)) {
     const force = url.searchParams.get('fresh') === '1'
     const { status, body } = await channelsResponse({
       cache,
@@ -271,7 +276,7 @@ export async function handleRequest({
     return { status, body, headers: { ...CORS_HEADERS } }
   }
 
-  if (pathname === '/health') {
+  if (healthPaths.has(pathname)) {
     const { status, body } = healthResponse({ cache, sourceUrl })
     return { status, body, headers: { ...CORS_HEADERS } }
   }

@@ -1,34 +1,40 @@
 /**
  * Backend WebTV v2 - proxy do catalogo de canais (servidor Node).
  *
- * PROBLEMA QUE RESOLVE:
- * https://embedcanais.online/ nao envia headers CORS, entao um `fetch` direto
- * do browser para o site e bloqueado pela Same-Origin Policy. Como o frontend
- * v2 e 100% estatico (GitHub Pages, sem Node no runtime), nao existe proxy
- * proprio em producao.
+ * O frontend v2 e 100% estatico (GitHub Pages, sem Node no runtime), entao
+ * este servico busca o catalogo no servidor (sem restricao de CORS) e devolve
+ * JSON com `Access-Control-Allow-Origin: *`.
  *
- * Este servico roda como container (Node) na Suga. Ele busca o HTML do site
- * no servidor (sem restricao de CORS) e devolve o catalogo ja parseado em
- * JSON, com `Access-Control-Allow-Origin: *`.
+ * Mapeamento atual das fontes:
+ *   - v1 (/channels) -> API JSON `api.reidoscanais.im`.
+ *   - v2 (/v2)       -> HTML raspado de `embedcanais.online`.
+ *
+ * Os dois catalogos usam o mesmo schema.
  *
  * ## Rotas
  *
- *   GET /channels          -> catalogo completo (JSON)
- *   GET /channels?fresh=1  -> ignora cache e re-busca o site
+ *   GET /channels          -> catalogo v1 (api.reidoscanais.im)
+ *   GET /channels?fresh=1  -> ignora cache e re-busca a API
  *   GET /health            -> status do servico
+ *   GET /v2                -> catalogo v2 (embedcanais.online)
+ *   GET /v2/channels       -> catalogo v2 (endpoint que o app monta)
+ *   GET /v2/health         -> status do catalogo v2
  *   OPTIONS *              -> preflight (204 + headers CORS)
  *
- * ## A logica de rota esta em `backend/catalogApi.mjs`
+ * ## A logica de rota esta em `backend/reidoscanaisApi.mjs` (v1) e
+ * ## `backend/catalogApi.mjs` (v2)
  *
- * O mesmo modulo e usado pela Netlify Function (`netlify/functions/`), que e
- * o runtime de producao. Compartir evita que os dois runtimes divirjam.
+ * Os mesmos modulos sao usados pelas Netlify Functions
+ * (`netlify/functions/`), que sao o runtime de producao. Compartir evita
+ * que os runtimes divirjam.
  *
  * Cache: o catalogo muda pouco; o servico reusa a ultima extracao por
- * CACHE_TTL_MS (padrao 10 min) para nao martelar o site de origem.
+ * CACHE_TTL_MS (padrao 10 min) para nao martelar a origem.
  */
 
 import { createServer } from 'node:http'
 import { createCatalogCache, handleRequest } from './catalogApi.mjs'
+import { handleReidoscanaisRequest } from './reidoscanaisApi.mjs'
 
 const PORT = Number(process.env.PORT || 8080)
 const SOURCE_URL = process.env.EMBEDCANAIS_SOURCE_URL || 'https://embedcanais.online/'
@@ -36,19 +42,31 @@ const CACHE_TTL_MS = Number(process.env.CACHE_TTL_MS || 10 * 60 * 1000)
 const UPSTREAM_TIMEOUT_MS = Number(process.env.UPSTREAM_TIMEOUT_MS || 15000)
 
 const cache = createCatalogCache({ ttlMs: CACHE_TTL_MS })
+const v2Cache = createCatalogCache({ ttlMs: CACHE_TTL_MS })
 
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`)
+    const isV2 = url.pathname === '/v2' || url.pathname.startsWith('/v2/')
 
-    const { status, body, headers } = await handleRequest({
-      method: req.method || 'GET',
-      url,
-      cache,
-      sourceUrl: SOURCE_URL,
-      ttlMs: CACHE_TTL_MS,
-      timeoutMs: UPSTREAM_TIMEOUT_MS,
-    })
+    const { status, body, headers } = isV2
+      ? await handleRequest({
+          method: req.method || 'GET',
+          url,
+          cache: v2Cache,
+          sourceUrl: SOURCE_URL,
+          ttlMs: CACHE_TTL_MS,
+          timeoutMs: UPSTREAM_TIMEOUT_MS,
+          channelsPaths: new Set(['/v2', '/v2/channels']),
+          healthPaths: new Set(['/v2/health']),
+        })
+      : await handleReidoscanaisRequest({
+          method: req.method || 'GET',
+          url,
+          cache,
+          prefix: '',
+          timeoutMs: UPSTREAM_TIMEOUT_MS,
+        })
 
     if (body === null) {
       res.writeHead(status, headers)
