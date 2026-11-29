@@ -8,7 +8,7 @@ O app é uma janela normal do Windows (com barra de título própria, onde ficam
 
 ```
 src/main/kotlin/com/webtv/
-├── Main.kt                    # Shell Win32: splash (2s) + janela decorada + loop de mensagens
+├── Main.kt                    # Shell Win32: janela decorada + loop de mensagens (sem splash)
 ├── WebTVLog.kt                # Log centralizado (equivalente ao WebTVLog.kt Android)
 ├── WebViewWrapper.kt          # Abstração do motor WebView (interface compartilhada)
 ├── WebView2Wrapper.kt         # Implementação real: WebView2 + bridge postMessage

@@ -8,8 +8,6 @@ import com.webtv.win32.NavIcon
 import com.webtv.win32.UiDispatcher
 import com.webtv.win32.Win32
 import com.webtv.win32.WindowAction
-import java.util.Timer
-import kotlin.concurrent.schedule
 
 /**
  * WebTV Desktop - ponto de entrada (shell Win32 + WebView2).
@@ -39,7 +37,6 @@ class WebTVDesktopApp {
 
     private var controller: DesktopController? = null
     private var wrapper: WebView2Wrapper? = null
-    private var splash: NativeWindow? = null
     private var backButton: NavButton? = null
     private var handCursor: com.sun.jna.Pointer? = null
 
@@ -171,13 +168,12 @@ class WebTVDesktopApp {
         }
 
         // A janela principal precisa existir (e estar visível) para o WebView2
-        // criar o controller; o splash fica por cima durante 2s.
+        // criar o controller.
         mainWindow.show()
         // Os botoes da caption so podem ser posicionados depois que a janela
         // tem posicao real na tela (a altura da caption depende do tema).
         captionNav.layout()
         wrapper.topInset = captionNav.captionHeight
-        showSplash(mainWindow)
 
         // Cria o WebView2 (assíncrono: o callback chega no loop de mensagens).
         wrapper.attach(mainWindow.hwnd) {
@@ -266,31 +262,6 @@ class WebTVDesktopApp {
         return handCursor
     }
 
-    /** Splash de 2s (espelha o SplashActivity do Android). */
-    private fun showSplash(mainWindow: NativeWindow) {
-        val splashWindow = NativeWindow(
-            title = "WebTV",
-            width = 480,
-            height = 260,
-            style = Win32.WS_POPUP or Win32.WS_VISIBLE,
-            className = "WebTVSplashWindow",
-            showCommand = Win32.SW_SHOW,
-            // O splash nao pode encerrar o app quando se fecha sozinho.
-            quitOnDestroy = false,
-        )
-        splashWindow.createStaticLabel("WebTV", 480, 260)
-        splashWindow.show()
-        splash = splashWindow
-
-        Timer("webtv-splash", true).schedule(SPLASH_MILLIS) {
-            UiDispatcher.post {
-                splashWindow.destroy()
-                splash = null
-                mainWindow.show()
-            }
-        }
-    }
-
     /** Loop de mensagens Win32 (obrigatório para o WebView2). */
     private fun messageLoop() {
         val message = WinUser.MSG()
@@ -324,8 +295,6 @@ class WebTVDesktopApp {
     }
 
     private companion object {
-        const val SPLASH_MILLIS = 2000L
-
         /** `RPC_E_CHANGED_MODE` - a thread já era COM de outro tipo. */
         const val RPC_E_CHANGED_MODE = -2147417850
     }

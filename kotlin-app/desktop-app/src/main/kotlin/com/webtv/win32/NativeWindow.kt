@@ -42,9 +42,9 @@ class NativeWindow(
     /**
      * Encerra o loop de mensagens quando a janela e destruida.
      *
-     * O **splash** precisa de `false`: `PostQuitMessage` encerra a fila de
-     * mensagens da *thread*, ou seja, derrubaria o app inteiro quando o
-     * splash se fechasse sozinho.
+     * `PostQuitMessage` encerra a fila de mensagens da *thread*, entao a
+     * janela principal usa `true` (e e ela que fecha o app); janelas
+     * auxiliares precisam de `false`.
      */
     private val quitOnDestroy: Boolean = true,
 ) {
@@ -98,9 +98,6 @@ class NativeWindow(
 
     /** Cursor: devolve `true` quando o app definiu o cursor. */
     var onSetCursor: (() -> Boolean)? = null
-
-    /** Texto do controle filho estático (usado no splash). */
-    var staticLabel: String? = null
 
     private val wndProc = object : WndProcCallback {
         override fun wndProc(hwnd: HWND?, message: Int, wParam: WPARAM, lParam: LPARAM): LPARAM {
@@ -346,36 +343,6 @@ class NativeWindow(
         Win32.user32.DestroyWindow(hwnd)
     }
 
-    /** Define o texto do controle estático (splash). */
-    fun setStaticText(text: String) {
-        staticLabel = text
-        val child = Win32.user32.GetWindow(hwnd, GW_CHILD)
-        if (child != null) {
-            Win32.user32.SetWindowTextW(child, WString(text))
-        }
-    }
-
-    /** Cria um controle estático (texto centralizado). */
-    fun createStaticLabel(text: String, width: Int, height: Int) {
-        val child = Win32.user32.CreateWindowExW(
-            0,
-            WString("STATIC"),
-            WString(text),
-            Win32.WS_CHILD or Win32.WS_VISIBLE or 0x00000001, // SS_CENTER
-            0,
-            0,
-            width,
-            height,
-            hwnd,
-            null,
-            Win32.kernel32.GetModuleHandleW(null),
-            null,
-        )
-        if (child != null) {
-            Win32.user32.SetWindowTextW(child, WString(text))
-        }
-    }
-
     /** Tamanho da área cliente. */
     fun clientSize(): Pair<Int, Int> = clientSize(hwnd)
 
@@ -395,9 +362,6 @@ class NativeWindow(
     companion object {
         /** Primeira mensagem privada da aplicação (`WM_APP`). */
         const val WM_APP = 0x8000
-
-        /** Mensagem usada para fechar o splash e mostrar a janela principal. */
-        const val WM_SPLASH_DONE = WM_APP + 1
 
         /** `GW_CHILD` - primeiro filho da janela. */
         const val GW_CHILD = 5
