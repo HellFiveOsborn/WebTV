@@ -46,7 +46,7 @@
 
   console.log('[WebTV rdcanais v2] SCRIPT START hostname=' + location.hostname + ' href=' + location.href);
 
-  var SCRIPT_VERSION = '2.1.0';
+  var SCRIPT_VERSION = '2.2.0';
   var MARKER = '__webtv_rdcanais_v2';
   var VIDEO_ID = 'webtv-rdcanais-video';
   var CAPTURE_TIMEOUT_MS = 20000;
@@ -1681,10 +1681,20 @@
      */
     function sendChannelInfo() {
       if (!state.iframeWindow) return;
+      var name = '';
+      var image = '';
       var raw = window.__webtv_channel_info;
-      if (!raw || typeof raw !== 'object') return;
-      var name = String(raw.name || '').trim();
-      var image = String(raw.image || '').trim();
+      if (raw && typeof raw === 'object') {
+        name = String(raw.name || '').trim();
+        image = String(raw.image || '').trim();
+      }
+      // Sem o prefixo do frontend (a v1 nao entrega os dados do catalogo), o
+      // nome sai do canal ativo: o Kotlin e o desktop injetam
+      // `__webtvActiveChannelName` na pagina antes de abrir o player. Assim a
+      // faixa mostra "Adult Swim" e nao o slug "adultswim" tambem no Android.
+      // Logo nao tem equivalente: ele so existe no catalogo, que a v1 nao
+      // repassa - nesse caso a faixa fica so com o nome e o horario.
+      if (!name) name = String(window.__webtvActiveChannelName || '').trim();
       if (!name && !image) return;
       try {
         state.iframeWindow.postMessage(
