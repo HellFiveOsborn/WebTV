@@ -55,9 +55,12 @@ interface ApiUrlFieldProps {
 /**
  * Campo de texto com a URL da API + acoes de salvar e restaurar.
  *
- * O campo de texto NAO e um item do D-pad: as setas devem cuidar do
- * cursor do texto, e nao do foco. O motor do D-pad ja ignora os
- * elementos editaveis (`isEditable`).
+ * O campo E um item do D-pad: sem o atributo, o controle remoto passava
+ * direto por ele e nao havia como focalizar a URL para troca-la. Com o
+ * cursor dentro, as setas esquerda/direita continuam movendo o cursor do
+ * texto (o motor ignora os editaveis) e cima/baixo movem o foco para fora
+ * do campo - a saida que o `DpadContext` da as setas verticais num texto
+ * de linha unica. `Enter` no campo aplica a URL.
  */
 export function ApiUrlField({
   buildApiUrl,
@@ -108,6 +111,12 @@ export function ApiUrlField({
           ref={inputRef}
           type="text"
           className="api-fallback-input"
+          /*
+           * Item do D-pad: o controle remoto alcanca o campo (sem isso a
+           * navegacao no modal pulava a URL). As setas verticais saem do
+           * campo - ver `DpadContext` (`isEditable`).
+           */
+          {...{ [DPAD_ITEM_ATTR]: true }}
           value={url}
           placeholder="https://api.exemplo.com"
           spellCheck={false}

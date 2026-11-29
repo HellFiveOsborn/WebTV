@@ -350,7 +350,27 @@ export function DpadProvider({
       const isArrow = ARROW_KEYS.has(e.key)
 
       // --- Campo de texto editavel: as setas cuidam do cursor ---------
-      if (isEditable(target)) return
+      // Excecao de saida: cima/baixo NAO tem uso no cursor de uma linha
+      // de texto (o cursor nao sai da linha). Se o motor ficasse calado,
+      // o controle remoto entraria no campo e nao teria como sair sem
+      // fechar a camada inteira com o "Back". Entao as setas verticais
+      // movem o FOCO; esquerda/direita continuam no cursor.
+      //
+      // Vale so para o campo que o PROPRIO motor focalizou: um campo
+      // focado por clique do mouse (ou por Tab) mantem as setas
+      // verticais para o navegador.
+      //
+      // Quem sequestra as setas (o teclado virtual) manda mais que o
+      // motor: a excecao nao vale para ele.
+      if (isEditable(target)) {
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+        if (target !== focusedRef.current) return
+        if (target?.closest(`[${DPAD_CAPTURE_ATTR}]`)) return
+        if (layersRef.current[layersRef.current.length - 1]?.captureArrows) return
+        e.preventDefault()
+        move(directionFromKey(e.key)!)
+        return
+      }
 
       // --- Componente que sequestrou as setas (teclado virtual) -------
       // O componente tem o proprio listener: o motor nao mexe no foco.

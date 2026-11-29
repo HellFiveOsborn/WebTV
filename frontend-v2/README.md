@@ -378,6 +378,7 @@ esmaecimento.
 | **Rolagem infinita** | A linha e uma janela virtual: o card vizinho pode nao estar montado. A linha recentraliza a janela e devolve `pending`; o motor espera o remount e o foco segue para o item recem-montado (`pendingIndexRef`). |
 | **Alinhamento no snap** | O `revealElement` alinha o item no ponto de `scroll-snap` do container (e nao numa rolagem minima) e desliga o snap durante o ajuste - senao o navegador re-snapa e puxa o item para fora do foco. |
 | **Teclado virtual** | Na TV (`pointer: coarse`) o teclado virtual e o metodo de entrada: as setas navegam entre as teclas e o foco do D-pad fica na tecla ativa. O campo de texto nao recebe foco (evita o teclado do SO). |
+| **Campo de URL no D-pad** | O campo da API **e** um item do D-pad (`data-dpad-item`): sem o atributo, o controle remoto passava direto por ele e nao havia como focalizar a URL para troca-la. Com o cursor dentro do campo, esquerda/direita movem o **cursor** (o motor ignora os editaveis) e cima/baixo movem o **foco** para fora - a saida que o motor da as setas verticais num campo de linha unica. `Enter` no campo aplica a URL. |
 | **Clique do mouse** | Tambem move o foco do D-pad - senao o controle remoto "pularia" para outro lugar depois de navegar com o mouse. |
 | **`outline` nativo** | Desligado (o anel branco do navegador). O destaque e desenhado com `box-shadow`, que nao e cortado pelo `overflow` dos carrosséis. |
 

@@ -1022,6 +1022,18 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
   background: var(--accent-soft);
 }
 
+/*
+ * O campo da URL e um item do D-pad: o foco do controle remoto precisa
+ * aparecer (antes, com o campo fora da navegacao, nao havia sinal alem
+ * do caret piscando). O anel e NEUTRO - o `--accent` vermelho da casa
+ * pareceria URL invalida (mesma razao do `:focus` acima).
+ */
+.api-fallback-input.dpad-focused {
+  border-color: var(--fg-muted);
+  background: var(--bg-input-focus);
+  box-shadow: 0 0 0 3px var(--hover-surface);
+}
+
 .api-fallback-error {
   margin: 8px 0 0;
   color: var(--danger);
