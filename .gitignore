@@ -10,3 +10,19 @@ Thumbs.db
 
 # Local Netlify folder
 .netlify
+
+# Artefatos de compilacao dos testes (gerados pelo tsc)
+frontend/src/lib/__compiled__/
+frontend/src/pages/__compiled__/
+frontend/src/utils/__compiled__/
+frontend-v2/src/lib/__compiled__/
+
+# Scripts e paginas com sessao/credencial embutida (globoplay).
+# Nao versionar: o script publicado no Gist ja carrega a sessao e o
+# historico do Git nao pode guardar o token.
+frontend/docs/scripts/globotv-replace-content.js
+frontend/docs/scripts/globotv-replace-content.min.js
+frontend/docs/players/
+frontend/public/data/scripts/
+frontend/tests/globotv.test.mjs
+frontend/test-injector.html
