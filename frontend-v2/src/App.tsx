@@ -22,6 +22,8 @@ import { Row } from './components/Row'
 import { ChannelCard } from './components/ChannelCard'
 import { SettingsPanel } from './components/SettingsPanel'
 import { ApiFallbackScreen } from './components/ApiFallbackScreen'
+import { CatalogSkeleton } from './components/CatalogSkeleton'
+import { Footer } from './components/Footer'
 import { DpadProvider } from './components/DpadContext'
 import { useDpad, useDpadGroup } from './components/useDpad'
 
@@ -224,20 +226,21 @@ function AppContent() {
 
   /**
    * Linhas horizontais: agrupadas por categoria.
-   * A categoria do canal em destaque fica de fora (ja aparece em destaque).
+   *
+   * TODAS as categorias do catalogo viram fileira - inclusive a do
+   * destaque do "Top 10": o destaque nao substitui a fileira, ele apenas
+   * antecipa o primeiro canal daquela categoria.
    */
   const rows = useMemo(() => {
     if (!catalog) return []
-    const featuredCategory = featured[0]?.channel.category
     return catalog.categories
-      .filter(cat => cat !== featuredCategory)
       .map(cat => ({
         category: cat,
         label: catalog.categoryLabels[cat] || cat,
         channels: searched.filter(ch => ch.category === cat),
       }))
       .filter(row => row.channels.length > 0)
-  }, [catalog, searched, featured])
+  }, [catalog, searched])
 
   const handleSelectCategory = (next: string) => {
     setCategory(next)
@@ -366,7 +369,6 @@ function AppContent() {
         onSelectCategory={handleSelectCategory}
         query={query}
         onQueryChange={handleQueryChange}
-        total={catalog?.channels.length ?? 0}
         settingsTitle="Configuracoes"
         settings={
           <SettingsPanel
@@ -388,8 +390,8 @@ function AppContent() {
         }
       />
 
-      <main className="content">
-        {loading && !state && <p className="status">Carregando catalogo...</p>}
+      <main className="content" aria-busy={loading && !state}>
+        {loading && !state && <CatalogSkeleton />}
 
         {livePending && state && <p className="status">Atualizando catalogo...</p>}
 
@@ -467,6 +469,8 @@ function AppContent() {
           </>
         )}
       </main>
+
+      <Footer total={catalog?.channels.length ?? null} />
     </div>
   )
 }

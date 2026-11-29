@@ -10,16 +10,18 @@
     "preview": "vite preview",
     "fetch:channels": "node scripts/fetch-channels.mjs",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
-    "test": "npm run test:parser && npm run test:parser:live && npm run test:storage && npm run test:cache && npm run test:theme && npm run test:apiUrl && npm run test:usage && npm run test:ranking && npm run test:dpad && npm run test:events && npm run test:channelSession && npm run test:channelClose && npm run test:scripts && npm run test:injection && npm run test:simplePlayer && npm run test:bridgeScripts && npm run test:backend",
+    "test": "npm run test:parser && npm run test:parser:live && npm run test:storage && npm run test:cache && npm run test:theme && npm run test:skeleton && npm run test:apiUrl && npm run test:usage && npm run test:ranking && npm run test:dpad && npm run test:vkb && npm run test:events && npm run test:channelSession && npm run test:channelClose && npm run test:scripts && npm run test:injection && npm run test:simplePlayer && npm run test:bridgeScripts && npm run test:backend",
     "test:parser": "node --test tests/parseEmbedcanais.test.mjs",
     "test:parser:live": "node --test tests/fetchChannels.test.mjs",
     "test:storage": "node --test tests/storage.test.mjs",
     "test:cache": "node --test tests/catalogCache.test.mjs",
     "test:theme": "node --test tests/theme.test.mjs",
+    "test:skeleton": "node --test tests/catalogSkeleton.test.mjs",
     "test:apiUrl": "node --test tests/apiUrl.test.mjs",
     "test:usage": "node --test tests/usage.test.mjs",
     "test:ranking": "node --test tests/ranking.test.mjs",
     "test:dpad": "node --test tests/dpad.test.mjs",
+    "test:vkb": "node --test tests/vkbNav.test.mjs tests/virtualKeyboard.test.mjs",
     "test:events": "node --test tests/events.test.mjs",
     "test:channelSession": "node --test tests/channelSession.test.mjs",
     "test:channelClose": "node --test tests/channelClose.test.mjs",
@@ -28,7 +30,7 @@
     "test:simplePlayer": "node --test tests/simplePlayerScript.test.mjs",
     "test:bridgeScripts": "node --test tests/bridgeScripts.test.mjs",
     "test:cache:e2e": "node --test tests/cache.e2e.test.mjs",
-    "test:backend": "node --test ../backend/tests/server.test.mjs"
+    "test:backend": "node --test ../backend/tests/server.test.mjs ../backend/tests/reidoscanais.test.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

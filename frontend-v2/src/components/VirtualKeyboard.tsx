@@ -1,5 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DPAD_ITEM_ATTR } from '../lib/dpad.js'
+import {
+  VKB_INITIAL_SELECTION,
+  VkbDirection,
+  VkbSelection,
+  moveVkbSelection,
+} from '../lib/vkbNav.js'
 import { useDpad } from './useDpad'
 
 /** Tipo de cada tecla do teclado virtual. */
@@ -45,9 +51,17 @@ interface VirtualKeyboardProps {
   showMic?: boolean
   /** Rotulo da tecla de confirmar (padrao: "Buscar"). */
   okLabel?: string
+  /**
+   * Chamado depois de digitar ou apagar (somente no modo mouse+teclado).
+   *
+   * Clicar numa tecla do teclado virtual tira o foco do campo de texto;
+   * esse callback devolve o foco ao campo, para que o teclado fisico
+   * continue funcionando.
+   */
+  onTyped?: () => void
 }
 
-/** Constrói as linhas do teclado de letras. */
+/** Constroi as linhas do teclado de letras. */
 function letterRows(showMic: boolean, okLabel: string): KeyDef[][] {
   const chars = (s: string): KeyDef[] => s.split('').map(c => ({ kind: 'char', value: c }))
   return [
@@ -65,7 +79,7 @@ function letterRows(showMic: boolean, okLabel: string): KeyDef[][] {
   ]
 }
 
-/** Constrói as linhas do teclado de numeros e simbolos. */
+/** Constroi as linhas do teclado de numeros e simbolos. */
 function symbolRows(showMic: boolean, okLabel: string): KeyDef[][] {
   const chars = (s: string): KeyDef[] => s.split('').map(c => ({ kind: 'char', value: c }))
   return [
@@ -87,8 +101,11 @@ function symbolRows(showMic: boolean, okLabel: string): KeyDef[][] {
  * Teclado virtual (on-screen), no estilo Android TV.
  *
  * Navegavel pelo controle remoto: setas movem a tecla ativa, Enter
- * digita. O teclado fisico continua funcionando - o campo de texto
- * acima do teclado permanece editavel.
+ * digita. O botao "Recolher teclado" (no cabecalho) tambem entra na
+ * navegacao - sem ele, o teclado aberto seria um beco sem saida.
+ *
+ * O teclado fisico continua funcionando - o campo de texto acima do
+ * teclado permanece editavel.
  */
 export function VirtualKeyboard({
   value,
@@ -101,15 +118,24 @@ export function VirtualKeyboard({
   exclusive = false,
   showMic = true,
   okLabel = 'Buscar',
+  onTyped,
 }: VirtualKeyboardProps) {
   const [symbols, setSymbols] = useState(false)
-  const [row, setRow] = useState(0)
-  const [col, setCol] = useState(0)
+  /** Selecao do D-pad: a grade de teclas ou o botao de recolher. */
+  const [selection, setSelection] = useState<VkbSelection>(VKB_INITIAL_SELECTION)
   const keyRefs = useRef<Array<Array<HTMLButtonElement | null>>>([])
+  const hideRef = useRef<HTMLButtonElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const { setFocus, pushLayer } = useDpad()
 
-  const rows = symbols ? symbolRows(showMic, okLabel) : letterRows(showMic, okLabel)
+  const rows = useMemo(
+    () => (symbols ? symbolRows(showMic, okLabel) : letterRows(showMic, okLabel)),
+    [symbols, showMic, okLabel],
+  )
+  /** Quantidade de teclas de cada linha (a logica de navegacao usa). */
+  const rowLengths = useMemo(() => rows.map(row => row.length), [rows])
+
+  const { row, col, onHide: hideFocused } = selection
 
   /**
    * O teclado virtual e a PROPRIA camada do D-pad.
@@ -129,15 +155,12 @@ export function VirtualKeyboard({
     })
   }, [pushLayer])
 
-  /** Move a selecao para a tecla mais proxima da linha alvo. */
-  const moveTo = useCallback(
-    (nextRow: number, nextCol: number) => {
-      const clampedRow = Math.max(0, Math.min(rows.length - 1, nextRow))
-      const clampedCol = Math.max(0, Math.min(rows[clampedRow].length - 1, nextCol))
-      setRow(clampedRow)
-      setCol(clampedCol)
+  /** Move a selecao conforme a direcao do D-pad. */
+  const move = useCallback(
+    (direction: VkbDirection) => {
+      setSelection(current => moveVkbSelection(current, direction, rowLengths))
     },
-    [rows],
+    [rowLengths],
   )
 
   /** Executa a tecla ativa. */
@@ -145,13 +168,18 @@ export function VirtualKeyboard({
     (key: KeyDef) => {
       switch (key.kind) {
         case 'char':
-          if (key.value) onChange(value + key.value)
+          if (key.value) {
+            onChange(value + key.value)
+            if (!exclusive) onTyped?.()
+          }
           break
         case 'space':
           onChange(value + ' ')
+          if (!exclusive) onTyped?.()
           break
         case 'backspace':
           onChange(value.slice(0, -1))
+          if (!exclusive) onTyped?.()
           break
         case 'mic':
           onMic?.()
@@ -161,8 +189,7 @@ export function VirtualKeyboard({
           break
         case 'switch':
           setSymbols(s => !s)
-          setRow(0)
-          setCol(0)
+          setSelection(VKB_INITIAL_SELECTION)
           break
         case 'esc':
           onClose()
@@ -172,7 +199,7 @@ export function VirtualKeyboard({
           break
       }
     },
-    [value, onChange, onMic, onOk, onHide, onClose],
+    [value, onChange, onMic, onOk, onHide, onClose, exclusive, onTyped],
   )
 
   // Setas e Enter (controle remoto do Android TV).
@@ -191,35 +218,42 @@ export function VirtualKeyboard({
         return
       }
 
-      // A busca (a camada) trata o Esc: o teclado virtual soega a tecla.
+      /*
+       * O "Back" fisico (Esc) RECOLHE o teclado: quem decide o que
+       * fazer depois (fechar a busca, por exemplo) e a tela que
+       * abriu o teclado. A tecla "Esc" do teclado (o botao na grade)
+       * e a acao explicita de fechar a busca.
+       */
       if (e.key === 'Escape') {
         e.preventDefault()
         e.stopPropagation()
-        press({ kind: 'esc' })
+        press({ kind: 'hide' })
         return
       }
 
       switch (e.key) {
         case 'ArrowLeft':
           e.preventDefault()
-          moveTo(row, col - 1)
+          move('left')
           break
         case 'ArrowRight':
           e.preventDefault()
-          moveTo(row, col + 1)
+          move('right')
           break
         case 'ArrowUp':
           e.preventDefault()
-          moveTo(row - 1, col)
+          move('up')
           break
         case 'ArrowDown':
           e.preventDefault()
-          moveTo(row + 1, col)
+          move('down')
           break
         case 'Enter':
           e.preventDefault()
           e.stopPropagation()
-          press(rows[row][col])
+          // Com o foco no cabecalho, o OK recolhe o teclado.
+          if (hideFocused) press({ kind: 'hide' })
+          else press(rows[row][col])
           break
         case 'Backspace':
           e.preventDefault()
@@ -234,24 +268,33 @@ export function VirtualKeyboard({
 
     document.addEventListener('keydown', onKeyDown, { capture: true })
     return () => document.removeEventListener('keydown', onKeyDown, { capture: true })
-  }, [row, col, rows, moveTo, press, exclusive, onOk])
+  }, [row, col, rows, move, press, exclusive, onOk, hideFocused])
 
   // Mantem a tecla ativa visivel.
   useEffect(() => {
+    if (hideFocused) return
     const el = keyRefs.current[row]?.[col]
     el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [row, col])
+  }, [row, col, hideFocused])
 
   /**
    * No modo exclusivo (TV), a tecla ativa recebe o foco do D-pad: e o
    * que o usuario ve destacado e o que o "OK" (Enter) aciona.
+   *
+   * O botao "Recolher teclado" tambem recebe o foco quando o D-pad sobe
+   * ate o cabecalho: e a saida do teclado para o controle remoto.
    */
   useEffect(() => {
     if (!exclusive) return
+    if (hideFocused) {
+      const el = hideRef.current
+      if (el) setFocus(el)
+      return
+    }
     const el = keyRefs.current[row]?.[col]
     if (!el) return
     setFocus(el)
-  }, [row, col, exclusive, setFocus])
+  }, [row, col, exclusive, hideFocused, setFocus])
 
   return (
     <div className="vkb" aria-label="Teclado virtual" ref={rootRef} data-dpad-capture-arrows>
@@ -259,8 +302,12 @@ export function VirtualKeyboard({
         <span className="vkb-title">{symbols ? 'Simbolos' : 'Letras'}</span>
         <button
           type="button"
-          className="vkb-hide"
+          ref={hideRef}
+          className={`vkb-hide${hideFocused ? ' active' : ''}`}
           aria-label="Recolher teclado"
+          title="Recolher teclado"
+          tabIndex={-1}
+          {...{ [DPAD_ITEM_ATTR]: true }}
           onClick={onHide}
         >
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -280,7 +327,7 @@ export function VirtualKeyboard({
         {rows.map((rowKeys, r) => (
           <div className="vkb-row" key={r}>
             {rowKeys.map((key, c) => {
-              const isActive = r === row && c === col
+              const isActive = !hideFocused && r === row && c === col
               const label =
                 key.kind === 'char'
                   ? key.value
@@ -310,13 +357,14 @@ export function VirtualKeyboard({
                   tabIndex={-1}
                   {...{ [DPAD_ITEM_ATTR]: true }}
                   onClick={() => {
-                    setRow(r)
-                    setCol(c)
+                    setSelection({ onHide: false, row: r, col: c })
                     press(key)
-                    // A tecla clicada recebe o foco: assim o Enter
-                    // seguinte e enviado para o teclado virtual (e nao
-                    // para o campo de texto, que fecharia a busca).
-                    keyRefs.current[r]?.[c]?.focus({ preventScroll: true })
+                    if (exclusive) {
+                      // A tecla clicada recebe o foco: assim o Enter
+                      // seguinte e enviado para o teclado virtual (e nao
+                      // para o campo de texto, que fecharia a busca).
+                      keyRefs.current[r]?.[c]?.focus({ preventScroll: true })
+                    }
                   }}
                 >
                   {key.kind === 'mic' ? (

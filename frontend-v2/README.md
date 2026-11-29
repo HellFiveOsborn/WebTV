@@ -556,11 +556,14 @@ frontend-v2/
   `/v2/` do **mesmo** Pages. A raiz `/WebTV/` redireciona para o v2
   (script no `frontend/index.html`).
   URL: <https://hellfiveosborn.github.io/WebTV/v2/>
-- **Backend:** Netlify Function em `netlify/functions/channels.mjs` (ver
-  `../backend/README.md`). A URL publica entra no build via a var de
-  repositorio **`VITE_API_URL`** (definida como
-  `https://webtv-api.netlify.app/channels`). Sem essa var, o frontend cai para
-  o snapshot do build.
+- **Backend:** Netlify Functions em `netlify/functions/channels.mjs` (v1) e
+  `netlify/functions/channels-v2.mjs` (v2) - ver `../backend/README.md`.
+  A URL publica entra no build via a var de repositorio **`VITE_API_URL`**
+  (definida como `https://webtv-api.netlify.app/channels`). Sem essa var, o
+  frontend cai para o snapshot do build.
+  Para usar o catalogo v2 (`api.reidoscanais.im`), basta apontar a base para
+  `https://webtv-api.netlify.app/v2` (o app acrescenta `/channels`). O schema
+  e identico ao do v1.
 
 > **A URL da API pode ser trocada em runtime.** A var do repositorio define o
 > PADRAO do build; o usuario pode apontar para outra API na tela de fallback

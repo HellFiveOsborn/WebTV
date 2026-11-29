@@ -56,6 +56,8 @@ html[data-theme='dark'] {
   --thumb-fallback-fg: #4a4a56;
   --hover-surface: rgba(255, 255, 255, 0.08);
   --hover-surface-strong: rgba(255, 255, 255, 0.2);
+  --skeleton-surface: #202029;
+  --skeleton-line: #2b2b35;
 }
 
 /*
@@ -101,6 +103,8 @@ html[data-theme='light'] {
   --thumb-fallback-fg: #c4c4cc;
   --hover-surface: rgba(0, 0, 0, 0.045);
   --hover-surface-strong: rgba(0, 0, 0, 0.1);
+  --skeleton-surface: #e3e3e9;
+  --skeleton-line: #d5d5dd;
 }
 
 /* ------------------------------------------------------------------ *
@@ -165,30 +169,6 @@ button {
   padding: 14px var(--gutter) 8px;
 }
 
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-}
-
-.brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
-  background: var(--accent);
-  color: var(--accent-fg);
-}
-
-.brand-caret {
-  color: var(--fg);
-  opacity: 0.9;
-  display: inline-flex;
-}
-
 .topbar-nav {
   display: flex;
   align-items: center;
@@ -205,11 +185,14 @@ button {
 .nav-link {
   background: none;
   border: 0;
-  padding: 4px 0;
+  padding: 6px 13px;
   color: var(--fg-muted);
-  font-size: 15px;
+  font-size: 17px;
   white-space: nowrap;
-  transition: color 0.15s ease;
+  border-radius: 999px;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
 .nav-link:hover {
@@ -217,8 +200,10 @@ button {
 }
 
 .nav-link.active {
+  background: var(--hover-surface-strong);
   color: var(--fg);
   font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .topbar-right {
@@ -228,12 +213,7 @@ button {
   flex: 0 0 auto;
 }
 
-.topbar-count {
-  display: block;
-  padding: 0 var(--gutter) 10px;
-  color: var(--fg-dim);
-  font-size: 13px;
-}
+
 
 /* ------------------------------------------------------------------ *
  * Busca em tela cheia
@@ -295,6 +275,23 @@ button {
 
 .search-overlay-input::placeholder {
   color: var(--fg-faint);
+}
+
+/*
+ * O campo da busca e transparente: o foco nao pode virar um contorno
+ * em volta do texto (o campo e so um espaco de digitar).
+ */
+.search-overlay-input.dpad-focused {
+  box-shadow: none;
+}
+
+/*
+ * A tela de busca: com um item em foco, os outros esmaecem (o mesmo
+ * tratamento dos grupos da barra superior e do modal).
+ */
+.search-overlay-inner:has(.dpad-focused) .mic-button:not(.dpad-focused),
+.search-overlay-inner:has(.dpad-focused) .search-overlay-close:not(.dpad-focused) {
+  opacity: 0.45;
 }
 
 .search-overlay-input::-webkit-search-cancel-button {
@@ -421,6 +418,16 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
   color: var(--fg);
 }
 
+/*
+ * O botao de recolher, quando o D-pad sobe ate o cabecalho do teclado:
+ * e a saida do teclado para o controle remoto.
+ */
+.vkb-hide.active,
+.vkb-hide.dpad-focused {
+  background: var(--hover-surface-strong);
+  color: var(--fg);
+}
+
 .vkb-rows {
   display: flex;
   flex-direction: column;
@@ -510,10 +517,12 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
 
 /* Botao para reabrir o teclado recolhido. */
 .vkb-show {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 18px;
+  /* Centralizado como o texto de apoio acima dele. */
+  width: fit-content;
+  margin: 18px auto 0;
   padding: 11px 18px;
   border-radius: 6px;
   border: 1px solid var(--border);
@@ -521,10 +530,21 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
   color: var(--fg);
   font-size: 15px;
   font-weight: 600;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1),
+    box-shadow 0.18s ease;
 }
 
 .vkb-show:hover {
   background: var(--hover-surface-strong);
+}
+
+/* O botao em foco (D-pad) ganha o mesmo destaque dos outros botoes. */
+.vkb-show.dpad-focused {
+  background: var(--hover-surface-strong);
+  color: var(--fg);
 }
 
 /* ------------------------------------------------------------------ *
@@ -533,6 +553,36 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
 
 .content {
   padding: 0 0 40px;
+}
+
+/* Rodape discreto: informacoes de build e relogio, centralizadas. */
+.app-footer {
+  padding: 26px var(--gutter) 34px;
+  margin-top: 8px;
+  text-align: center;
+}
+
+.app-footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  font-size: 12.5px;
+  color: var(--fg-dim);
+  letter-spacing: 0.01em;
+}
+
+.app-footer-item {
+  white-space: nowrap;
+}
+
+.app-footer-sep {
+  color: var(--border);
+}
+
+.app-footer-clock {
+  font-variant-numeric: tabular-nums;
 }
 
 .status {
@@ -1530,6 +1580,126 @@ html[data-theme='light'] .top-thumb img {
 }
 
 /* ------------------------------------------------------------------ *
+ * Placeholder da primeira carga
+ * ------------------------------------------------------------------ */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.catalog-skeleton {
+  pointer-events: none;
+  user-select: none;
+}
+
+.catalog-skeleton-visual {
+  animation: catalog-skeleton-pulse 1.8s ease-in-out infinite;
+}
+
+.skeleton-surface,
+.skeleton-line,
+.skeleton-rank {
+  background: var(--skeleton-surface);
+}
+
+.skeleton-line {
+  display: block;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--skeleton-line);
+}
+
+.skeleton-heading {
+  min-height: 25px;
+  align-items: center;
+}
+
+.skeleton-heading-name {
+  width: 112px;
+  height: 18px;
+}
+
+.top-section .skeleton-heading-name {
+  width: 84px;
+  height: 22px;
+}
+
+.skeleton-heading-subtitle {
+  width: 148px;
+  height: 11px;
+}
+
+.skeleton-heading-count {
+  width: 58px;
+  height: 11px;
+}
+
+.skeleton-top-name {
+  width: 46%;
+  height: 24px;
+  margin-top: 2px;
+}
+
+.skeleton-badge {
+  width: 86px;
+  height: 23px;
+  border-radius: 4px;
+}
+
+.skeleton-badge-short {
+  width: 64px;
+}
+
+.skeleton-rank {
+  flex: 0 0 auto;
+  width: 58px;
+  height: 78px;
+  border-radius: 4px;
+}
+
+
+
+.skeleton-card-name {
+  width: 62%;
+  height: 12px;
+  margin: 13px 11px 0;
+}
+
+.skeleton-card-cat {
+  width: 40%;
+  height: 8px;
+  margin: 8px 11px 12px;
+}
+
+.skeleton-list {
+  overflow: hidden;
+}
+
+@keyframes catalog-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.58;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalog-skeleton-visual {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------ *
  * Grid
  * ------------------------------------------------------------------ */
 
@@ -1668,6 +1838,12 @@ html[data-theme='light'] .top-thumb img {
  * a tecla que o "OK" vai digitar.
  */
 .vkb:has(.vkb-key.active) .vkb-key:not(.active) {
+  opacity: 0.4;
+  filter: saturate(0.4);
+}
+
+/* Com o foco no cabecalho, o teclado inteiro esmaece. */
+.vkb:has(.vkb-hide.dpad-focused) .vkb-key {
   opacity: 0.4;
   filter: saturate(0.4);
 }

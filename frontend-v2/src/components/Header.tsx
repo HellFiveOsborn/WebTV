@@ -17,8 +17,6 @@ interface HeaderProps {
   /** Termo de busca (vazio = sem filtro). */
   query: string
   onQueryChange: (query: string) => void
-  /** Total de canais do catalogo. */
-  total: number
   /** Titulo do modal de configuracoes. */
   settingsTitle: string
   /** Conteudo do modal de configuracoes (aberto pelo icone de engrenagem). */
@@ -38,7 +36,6 @@ export function Header({
   onSelectCategory,
   query,
   onQueryChange,
-  total,
   settingsTitle,
   settings,
 }: HeaderProps) {
@@ -104,26 +101,6 @@ export function Header({
   return (
     <header className="topbar">
       <div className="topbar-inner" ref={attachBar}>
-        <a className="brand" href="#inicio" aria-label="WebTV - inicio">
-          <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18">
-              <path d="M7 4.5v15l13-7.5z" fill="currentColor" />
-            </svg>
-          </span>
-          <span className="brand-caret" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16">
-              <path
-                d="M6 9l6 6 6-6"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </span>
-        </a>
-
         <div className="topbar-nav">
           <button
             type="button"
@@ -194,7 +171,6 @@ export function Header({
             </button>
         </div>
       </div>
-      <span className="topbar-count">{total} canais</span>
 
       <SearchOverlay
         open={searchOpen}
@@ -261,39 +237,87 @@ type SpeechRecognitionCtor = new () => SpeechRecognitionLike
  */
 function SearchOverlay({ open, query, onQueryChange, onClose }: SearchOverlayProps) {
   const inputRef = useRef<HTMLInputElement>(null)
+  /** Botao que reabre o teclado virtual (recolhido). */
+  const showKeyboardRef = useRef<HTMLButtonElement>(null)
   const [listening, setListening] = useState(false)
   const [voiceError, setVoiceError] = useState<string | null>(null)
-  const [keyboardOpen, setKeyboardOpen] = useState(true)
+  /**
+   * O teclado virtual COMECA RECOLHIDO.
+   *
+   * Na TV, o controle remoto primeiro escolhe o que fazer (falar no
+   * microfone ou abrir o teclado). Abrir o teclado de cara empurra o
+   * foco para dentro dele e esconde as outras opcoes da tela.
+   */
+  const [keyboardOpen, setKeyboardOpen] = useState(false)
   /**
    * true = aparelho sem teclado fisico (TV / celular): o teclado virtual
    * e o metodo de entrada exclusivo. Detectado por media query de ponteiro
    * grosso (coarse pointer) - TV e celular nao tem mouse.
+   *
+   * O valor inicial ja vem da media query: assim o primeiro foco da
+   * tela ja cai no lugar certo (sem piscar no campo de texto).
    */
-  const [touchOnly, setTouchOnly] = useState(false)
-  const { pushLayer, setFocus } = useDpad()
+  const [touchOnly, setTouchOnly] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches,
+  )
+  const { pushLayer, pushBack, setFocus } = useDpad()
 
   /**
    * A busca e uma CAMADA do motor: enquanto estiver aberta, as setas
    * nao vazam para a pagina de tras.
    *
-   * `captureArrows: true`: o TECLADO VIRTUAL e o metodo de entrada da
-   * TV - ele e o dono das setas dentro da busca. O proprio teclado
-   * virtual cuida disso (ele tem o listener das setas), e o motor so
-   * evita roubar as teclas.
+   * `captureArrows`: enquanto o TECLADO VIRTUAL esta ABERTO, ele e o
+   * dono das setas dentro da busca (ele tem o proprio listener das
+   * setas) e o motor so evita roubar as teclas. COM o teclado
+   * recolhido, o motor volta a navegar pelos itens da tela (microfone,
+   * fechar, mostrar teclado) - sem isso o D-pad ficaria morto.
    *
    * `autoFocus: false`: o foco nao vai para o primeiro item do DOM (o
-   * botao de microfone) e sim para a TECLA ATIVA do teclado virtual -
-   * que e o que o usuario ve destacado na TV.
+   * botao de microfone) e sim para o item util da tela (ver o efeito
+   * de foco inicial, logo abaixo).
    */
   useEffect(() => {
     if (!open) return
     return pushLayer({
       id: 'search',
       root: document.querySelector('.search-overlay'),
-      captureArrows: true,
+      captureArrows: keyboardOpen,
       autoFocus: false,
     })
-  }, [open, pushLayer])
+  }, [open, keyboardOpen, pushLayer])
+
+  /**
+   * Foco inicial da tela de busca.
+   *
+   * - Na TV (sem teclado fisico) o campo e somente-leitura: o caminho
+   *   util e o botao "Mostrar teclado", entao e ele que recebe o foco.
+   * - No desktop o foco vai para o campo: o teclado fisico digita
+   *   direto nele.
+   *
+   * Com o teclado virtual ABERTO, quem manda no foco e o proprio
+   * teclado (ele coloca o foco na tecla ativa) - a busca nao mexe.
+   */
+  useEffect(() => {
+    if (!open) return
+    if (keyboardOpen) return
+    const target = touchOnly ? showKeyboardRef.current : inputRef.current
+    if (target) setFocus(target)
+  }, [open, keyboardOpen, touchOnly, setFocus])
+
+  /**
+   * O "Back" do controle remoto (Esc) na tela de busca:
+   * primeiro recolhe o teclado virtual, depois fecha a busca.
+   *
+   * Sem esse tratador, o "Back" nao fecharia a busca - o teclado virtual
+   * (quando aberto) e o unico que respondia a tecla.
+   */
+  useEffect(() => {
+    if (!open) return
+    return pushBack(() => {
+      if (keyboardOpen) setKeyboardOpen(false)
+      else onClose()
+    })
+  }, [open, keyboardOpen, onClose, pushBack])
 
   // Ao fechar, limpa o foco do D-pad (a busca tinha o controle).
   useEffect(() => {
@@ -310,19 +334,15 @@ function SearchOverlay({ open, query, onQueryChange, onClose }: SearchOverlayPro
     return () => mq.removeEventListener('change', apply)
   }, [open])
 
-  useEffect(() => {
-    if (!open) return
-    // No modo exclusivo o campo nao recebe foco (evita o teclado do SO).
-    if (touchOnly) return
-    const t = setTimeout(() => inputRef.current?.focus(), 60)
-    return () => clearTimeout(t)
-  }, [open, touchOnly])
-
+  /*
+   * Reseta o estado da tela quando ela fecha: a proxima busca abre
+   * com o teclado virtual recolhido.
+   */
   useEffect(() => {
     if (!open) {
       setListening(false)
       setVoiceError(null)
-      setKeyboardOpen(true)
+      setKeyboardOpen(false)
     }
   }, [open])
 
@@ -465,7 +485,7 @@ function SearchOverlay({ open, query, onQueryChange, onClose }: SearchOverlayPro
         {voiceError && <p className="search-overlay-error">{voiceError}</p>}
 
         <p className="search-overlay-hint">
-          Digite o nome do canal. Use o microfone para buscar por voz.
+          Digite o nome do canal, use o microfone para buscar por voz ou abra o teclado virtual.
         </p>
 
         {keyboardOpen ? (
@@ -476,15 +496,22 @@ function SearchOverlay({ open, query, onQueryChange, onClose }: SearchOverlayPro
             onOk={onClose}
             onClose={onClose}
             onHide={() => setKeyboardOpen(false)}
+            onTyped={() => inputRef.current?.focus()}
             listening={listening}
             exclusive={touchOnly}
           />
         ) : (
           <button
             type="button"
+            ref={showKeyboardRef}
             className="vkb-show"
             {...{ [DPAD_ITEM_ATTR]: true }}
-            onClick={() => setKeyboardOpen(true)}
+            onClick={() => {
+              setKeyboardOpen(true)
+              // No desktop, o teclado fisico continua escrevendo no campo:
+              // o foco volta para o input quando o teclado virtual abre.
+              if (!touchOnly) inputRef.current?.focus()
+            }}
           >
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
               <rect

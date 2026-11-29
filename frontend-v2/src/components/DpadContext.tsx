@@ -339,6 +339,16 @@ export function DpadProvider({
       // As teclas sao as mesmas da v1 (`Escape`, `Backspace`,
       // `BrowserBack`, `GoBack`) - ver `lib/channelClose.ts`.
       if (isBackKey(e.key)) {
+        /*
+         * Excecao: o Backspace dentro de um campo de texto (ou do
+         * teclado virtual) APAGA o caractere digitado - nao e um "Back"
+         * da tela. Sem isso, digitar no teclado virtual fecharia a
+         * busca no primeiro caractere apagado.
+         */
+        if (e.key === 'Backspace') {
+          if (isEditable(target)) return
+          if (target?.closest(`[${DPAD_CAPTURE_ATTR}]`)) return
+        }
         const handler = backHandlersRef.current[backHandlersRef.current.length - 1]
         if (handler) {
           e.preventDefault()
