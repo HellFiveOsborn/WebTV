@@ -142,6 +142,20 @@
   }
 
   /**
+   * Slug do canal derivado da URL do player.
+   *
+   * Só serve de fallback para a faixa de info: o host do player rotaciona e
+   * a URL pode ser `.../tv/<slug>.html` ou `.../play/c_<hash>.html` (esse
+   * último não é o slug do canal). Nome e logo de verdade vêm de
+   * `window.__webtv_channel_info` - ver `channelInfo()` no branch do player.
+   */
+  function slugFromLocation() {
+    var parts = (location.pathname || '').split('/');
+    var last = (parts[parts.length - 1] || '').toLowerCase().replace(/\.html?$/i, '');
+    return last;
+  }
+
+  /**
    * Decodifica o `data-c`: reverso -> base64 -> JSON.
    *
    * O site varia o offset (0..8) e o conteúdo é UTF-8. Tentamos todos
@@ -370,7 +384,9 @@
       captureDeadline: null,
       statusTimer: null,
       playerAdObserver: null,
-      infoTimer: null
+      infoTimer: null,
+      infoClockTimer: null,
+      channelInfo: null
     };
 
     var loadHls = createHlsLoader();
@@ -752,15 +768,25 @@
         'font:16px/1.5 sans-serif;text-align:center;padding:24px}',
         '#webtv-rdcanais-error button{font:16px sans-serif;padding:10px 18px;border:0;',
         'border-radius:8px;background:#2563eb;color:#fff;cursor:pointer}',
-        '#webtv-rdcanais-info{position:fixed;left:24px;bottom:100px;z-index:2147483645;display:none;',
-        'flex-direction:column;align-items:flex-start;gap:8px;background:rgba(0,0,0,.7);',
-        'padding:16px 20px;border-radius:12px;color:#fff;font:14px/1.5 sans-serif;',
-        'max-width:90vw;box-shadow:0 8px 32px rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.1)}',
-        '#webtv-rdcanais-info-logo{width:48px;height:48px;border-radius:8px;object-fit:cover}',
-        '#webtv-rdcanais-info-title{font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-        '#webtv-rdcanais-info-time{font-size:13px;opacity:.8;font-variant-numeric:tabular-nums}',
-        '#webtv-rdcanais-info.ch{opacity:1;animation:fadeIn .2s ease-out}',
-        '@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}'
+        // Faixa de informacoes do canal - mesmo visual do player simples do
+        // EmbedDeCanais (frontend-v2/src/lib/embedcanais-simple-player.js):
+        // gradiente na base, logo + nome do canal + relogio. Espelha o que a
+        // TV por assinatura mostra quando se aperta OK no controle.
+        '#webtv-rdcanais-info{position:fixed;left:0;right:0;bottom:0;height:50%;z-index:2147483645;',
+        'display:flex;align-items:flex-end;box-sizing:border-box;padding:0 5% 6%;pointer-events:none;',
+        'background:linear-gradient(to top,rgba(0,0,0,.94) 0%,rgba(0,0,0,.82) 40%,rgba(0,0,0,0) 100%);',
+        'opacity:0;visibility:hidden;transition:opacity .25s ease,visibility .25s ease}',
+        '#webtv-rdcanais-info.ch{opacity:1;visibility:visible}',
+        '#webtv-rdcanais-info-logo{flex:0 0 auto;width:120px;height:120px;margin-right:28px;',
+        'border-radius:10px;background:rgba(255,255,255,.1);display:flex;',
+        'align-items:center;justify-content:center;overflow:hidden}',
+        '#webtv-rdcanais-info-logo img{display:block;max-width:100%;max-height:100%;object-fit:contain}',
+        '#webtv-rdcanais-info-logo.no-logo{display:none}',
+        '#webtv-rdcanais-info-text{display:flex;flex-direction:column;min-width:0}',
+        '#webtv-rdcanais-info-title{color:#fff;font:bold 34px/1.15 Arial,Helvetica,sans-serif;',
+        'text-shadow:0 2px 8px rgba(0,0,0,.9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '#webtv-rdcanais-info-time{color:#c8c8c8;font:20px/1.4 Arial,Helvetica,sans-serif;',
+        'margin-top:6px;letter-spacing:1px;font-variant-numeric:tabular-nums}'
       ].join('');
 
       document.documentElement.innerHTML =
@@ -770,8 +796,11 @@
         '<video id="' + VIDEO_ID + '" autoplay playsinline preload="auto"></video>' +
         '<div id="webtv-rdcanais-status"></div>' +
         '<div id="webtv-rdcanais-tap">Toque para iniciar o áudio</div>' +
-        '<div id="webtv-rdcanais-info"><img id="webtv-rdcanais-info-logo" src="" alt="">' +
-        '<div id="webtv-rdcanais-info-title"></div><div id="webtv-rdcanais-info-time"></div></div>' +
+        '<div id="webtv-rdcanais-info" aria-hidden="true">' +
+        '<div id="webtv-rdcanais-info-logo"><img id="webtv-rdcanais-info-logo-img" alt=""></div>' +
+        '<div id="webtv-rdcanais-info-text">' +
+        '<div id="webtv-rdcanais-info-title"></div><div id="webtv-rdcanais-info-time"></div>' +
+        '</div></div>' +
         '<div id="webtv-rdcanais-error"><div id="webtv-rdcanais-error-msg"></div>' +
         '<button id="webtv-rdcanais-retry">Tentar novamente</button></div>' +
         '</body>';
@@ -790,48 +819,138 @@
         });
       }
 
-      // Overlay de info do canal (logo, título, horário)
+      // ─── Faixa de info do canal (logo, nome, horário) ────────────────
+      //
+      // Mesmo comportamento do player simples do EmbedDeCanais: o OK do
+      // controle abre a faixa por 6s com o relógio atualizando a cada 1s, e
+      // apertar de novo fecha.
+      //
+      // A pagina do player (iframe cross-origin em host rotativo) só traz o
+      // slug. Nome e logo chegam por `window.__webtv_channel_info`:
+      //   - definido no parent pelo prefixo que o frontend-v2 entrega ao
+      //     app (`channelInfoScript`), e repassado ao iframe por postMessage;
+      //   - ou direto aqui, se alguém injetar o prefixo neste documento.
+      // Sem isso, o nome sai do slug da URL (fallback) e o logo fica oculto.
+      var INFO_HIDE_MS = 6000;
       var infoEl = document.getElementById('webtv-rdcanais-info');
-      var infoLogo = document.getElementById('webtv-rdcanais-info-logo');
+      var infoLogoBox = document.getElementById('webtv-rdcanais-info-logo');
+      var infoLogoImg = document.getElementById('webtv-rdcanais-info-logo-img');
       var infoTitle = document.getElementById('webtv-rdcanais-info-title');
       var infoTime = document.getElementById('webtv-rdcanais-info-time');
+      var infoLogoFailed = '';
+
+      if (infoLogoImg) {
+        // Logo inexistente (404/URL podre) nao pode deixar buraco na faixa.
+        infoLogoImg.addEventListener('error', function () {
+          infoLogoFailed = infoLogoImg.getAttribute('src') || '';
+          if (infoLogoBox) infoLogoBox.classList.add('no-logo');
+        });
+      }
+
+      function channelInfoFromPage() {
+        var raw = window.__webtv_channel_info;
+        if (raw && typeof raw === 'object') {
+          var name = String(raw.name || '').trim();
+          var image = String(raw.image || '').trim();
+          if (name || image) return { name: name, image: image };
+        }
+        return null;
+      }
+
+      function channelInfo() {
+        var fromPage = channelInfoFromPage();
+        if (fromPage) return fromPage;
+        // Dados repassados pelo parent (postMessage 'channel-info').
+        if (state.channelInfo && (state.channelInfo.name || state.channelInfo.image)) {
+          return {
+            name: state.channelInfo.name || 'Canal',
+            image: state.channelInfo.image || ''
+          };
+        }
+        var name = '';
+        if (state.json) name = String(state.json.t || state.json.n || '').trim();
+        if (!name) name = slugFromLocation();
+        // Fallback: "adult-swim" -> "Adult Swim" (como o EmbedDeCanais).
+        if (name) {
+          name = name.replace(/[-_]+/g, ' ').replace(/\b\w/g, function (c) {
+            return c.toUpperCase();
+          });
+        }
+        return {
+          name: name || 'Canal',
+          image: state.json && state.json.l ? String(state.json.l) : ''
+        };
+      }
+
+      function formatClock() {
+        var now = new Date();
+        var hh = now.getHours();
+        var mm = now.getMinutes();
+        return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+      }
+
+      function paintInfo() {
+        var info = channelInfo();
+        if (infoTitle) infoTitle.textContent = info.name;
+        if (infoTime) infoTime.textContent = formatClock();
+        if (!infoLogoBox || !infoLogoImg) return;
+
+        if (!info.image || info.image === infoLogoFailed) {
+          infoLogoBox.classList.add('no-logo');
+          return;
+        }
+        infoLogoBox.classList.remove('no-logo');
+        if (infoLogoImg.getAttribute('src') !== info.image) {
+          infoLogoImg.setAttribute('src', info.image);
+        }
+      }
 
       function showChannelInfo() {
         if (!infoEl) return;
-        // Preenche dados do canal do state.json (vindo do data-c)
-        if (state.json) {
-          var logo = state.json.l || '';  // logo URL
-          var title = state.json.t || state.json.n || 'Canal';  // título
-          if (logo) infoLogo.src = logo;
-          infoTitle.textContent = title;
-        }
-        // Horário atual
-        var now = new Date();
-        infoTime.textContent = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-
+        paintInfo();
         infoEl.classList.add('ch');
+        infoEl.setAttribute('aria-hidden', 'false');
         if (state.infoTimer) clearTimeout(state.infoTimer);
-        state.infoTimer = setTimeout(function () {
-          if (infoEl) infoEl.classList.remove('ch');
-        }, 4000);
+        state.infoTimer = setTimeout(hideChannelInfo, INFO_HIDE_MS);
+        if (state.infoClockTimer) clearInterval(state.infoClockTimer);
+        state.infoClockTimer = setInterval(paintInfo, 1000);
       }
 
       function hideChannelInfo() {
         if (!infoEl) return;
         infoEl.classList.remove('ch');
-        if (state.infoTimer) clearTimeout(state.infoTimer);
+        infoEl.setAttribute('aria-hidden', 'true');
+        if (state.infoTimer) {
+          clearTimeout(state.infoTimer);
+          state.infoTimer = null;
+        }
+        if (state.infoClockTimer) {
+          clearInterval(state.infoClockTimer);
+          state.infoClockTimer = null;
+        }
       }
 
-      // Mostra info no click/touch no vídeo
-      if (state.video) {
-        state.video.addEventListener('click', showChannelInfo);
-        state.video.addEventListener('touchstart', showChannelInfo);
+      function toggleChannelInfo() {
+        if (!infoEl) return;
+        if (infoEl.classList.contains('ch')) hideChannelInfo();
+        else showChannelInfo();
       }
-      // Tecla OK/Enter (controle remoto)
+
+      // Mostra/esconde no click/toque no vídeo
+      if (state.video) {
+        state.video.addEventListener('click', toggleChannelInfo);
+        state.video.addEventListener('touchstart', toggleChannelInfo);
+      }
+      // Tecla OK do controle: Enter (13), DPAD_CENTER (23), KEYCODE_ENTER (66).
+      // Espaco (32) tambem abre (era o comportamento anterior deste script).
+      var KEY_INFO = [13, 23, 66, 32];
       window.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.keyCode === 13 || e.key === ' ') {
+        var active = document.activeElement;
+        var tag = (active && active.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        if (KEY_INFO.indexOf(e.keyCode) !== -1 || e.key === 'Enter') {
           e.preventDefault();
-          showChannelInfo();
+          toggleChannelInfo();
         }
       });
 
@@ -1134,6 +1253,25 @@
       }
       if (data.type === 'command') {
         onCommand(data);
+        return;
+      }
+      // Nome/logo do canal (vem do catálogo, via o frontend-v2 -> parent).
+      // A página do player só tem o slug; sem isso a faixa mostraria
+      // "Adultswim" sem logo.
+      if (data.type === 'channel-info') {
+        var info = {
+          name: String(data.name || '').trim(),
+          image: String(data.image || '').trim()
+        };
+        if (info.name || info.image) {
+          state.channelInfo = info;
+          infoLogoFailed = '';
+          var box = document.getElementById('webtv-rdcanais-info-logo');
+          if (box) box.classList.remove('no-logo');
+          // Faixa já visível: repinta com os dados novos na hora.
+          if (infoEl && infoEl.classList.contains('ch')) paintInfo();
+          log('channel-info recebido', info.name);
+        }
       }
     }
 
@@ -1149,6 +1287,12 @@
       if (state.infoTimer) {
         clearTimeout(state.infoTimer);
         state.infoTimer = null;
+      }
+      // Relógio da faixa de info (1/s) - sem isso o intervalo sobrevive ao
+      // destroy e fica rodando numa página que não existe mais.
+      if (state.infoClockTimer) {
+        clearInterval(state.infoClockTimer);
+        state.infoClockTimer = null;
       }
       try {
         var shield = document.getElementById('webtv-player-click-shield');
@@ -1522,6 +1666,32 @@
           '*'
         );
       } catch (e) {}
+      // Toda vez que o handshake roda, renova os dados do canal: o iframe
+      // pode ter recarregado (ensureAutoplay o recreia) e perdido a faixa.
+      sendChannelInfo();
+    }
+
+    /**
+     * Repassa nome/logo do canal ao iframe do player.
+     *
+     * O frontend-v2 define `window.__webtv_channel_info` no documento do
+     * parent (prefixo entregue ao app pelo `channelInfoScript`). A página do
+     * player é cross-origin em host rotativo e só tem o slug - sem esses
+     * dados a faixa de info mostraria "Adultswim" sem logo.
+     */
+    function sendChannelInfo() {
+      if (!state.iframeWindow) return;
+      var raw = window.__webtv_channel_info;
+      if (!raw || typeof raw !== 'object') return;
+      var name = String(raw.name || '').trim();
+      var image = String(raw.image || '').trim();
+      if (!name && !image) return;
+      try {
+        state.iframeWindow.postMessage(
+          { source: 'webtv', type: 'channel-info', name: name, image: image },
+          '*'
+        );
+      } catch (e) {}
     }
 
     function stopHello() {
@@ -1590,6 +1760,9 @@
 
       if (data.type === 'event') {
         state.lastStatus = mergeStatus(state.lastStatus, data.name, data.payload);
+        // O player pode ter carregado depois do prefixo `__webtv_channel_info`
+        // (a ordem dos document-start não é garantida): renova sempre.
+        sendChannelInfo();
         postParentEvent(data.name, data.payload);
         return;
       }
@@ -1597,6 +1770,7 @@
       if (data.type === 'ready') {
         state.ready = true;
         if (data.payload) state.lastStatus = data.payload;
+        sendChannelInfo();
         stopHello();
         postParentEvent('player:ready', data.payload || {});
         return;

@@ -93,6 +93,7 @@ import {
   simplePlayerScript,
   SIMPLE_PLAYER_SCRIPT_DOMAINS,
 } from './simplePlayerScript.js'
+import { channelInfoScript } from './channelInfoScript.js'
 
 /** Canal aberto no momento (null = nenhum). */
 export interface ActiveChannel {
@@ -268,6 +269,18 @@ export function useBridgeIntegration({
     //    payload). Se o canal fosse indexado antes, o gist (70
     //    channelIds) expulsaria a chave do LRU de 50 - e nem o banner
     //    nem o player simples seriam injetados.
+    // Dados do canal para a faixa de informacoes (logo, nome, horario).
+    //
+    // Prefixo que define `window.__webtv_channel_info` no documento
+    // principal. No EmbedDeCanais o prefixo viaja dentro do proprio script
+    // do player; no rdcanais v2 a pagina do player e um iframe cross-origin
+    // em host rotativo, e o prefixo precisa rodar no pai (o parent), que
+    // repassa os dados ao iframe por postMessage. Ver
+    // `lib/channelInfoScript.ts`.
+    const channelInfoCode = channelId && channel
+      ? channelInfoScript({ name: channel.name, image: channel.image })
+      : ''
+
     payload.push(
       vipBannerScript({
         channelIds: channelId ? [channelId] : undefined,
@@ -282,6 +295,15 @@ export function useBridgeIntegration({
         channel: channelId ? { id: channelId, ...channel } : channel,
       }),
     )
+
+    if (channelInfoCode) {
+      payload.push({
+        id: 'webtv-channel-info',
+        name: 'WebTV - Dados do canal (faixa de info)',
+        code: channelInfoCode,
+        channelIds: channelId ? [channelId] : undefined,
+      })
+    }
 
     // `emitGuaranteed`: o Kotlin so indexa os scripts se o evento
     // chegar. Sem o `channel:clicked` e o `scripts:loaded`, o canal
