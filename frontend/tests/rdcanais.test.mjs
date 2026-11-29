@@ -12,8 +12,7 @@
  * Requires: Edge running with --remote-debugging-port=9333
  */
 
-import pkg from 'file:///C:/Users/canal/AppData/Local/Temp/opencode/probe/node_modules/playwright-core/index.js';
-const { chromium } = pkg;
+import { chromium } from 'playwright-core';
 import { readFileSync } from 'node:fs';
 
 const CHANNELS = [
