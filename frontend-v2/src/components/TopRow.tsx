@@ -121,7 +121,7 @@ export function TopRow({ title, subtitle, channels, onOpen }: TopRowProps) {
 
             <p className="top-meta">
               <span className="top-badge">{featured.channel.category}</span>
-              {reasons.map(r => (
+              {reasons.filter(r => r.key !== 'category').map(r => (
                 <span className="top-reason" key={r.key}>
                   {r.label}
                 </span>
