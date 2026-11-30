@@ -237,6 +237,8 @@ type SpeechRecognitionCtor = new () => SpeechRecognitionLike
  */
 function SearchOverlay({ open, query, onQueryChange, onClose }: SearchOverlayProps) {
   const inputRef = useRef<HTMLInputElement>(null)
+  /** Raiz da tela (usada como camada do motor do D-pad). */
+  const overlayRef = useRef<HTMLDivElement>(null)
   /** Botao que reabre o teclado virtual (recolhido). */
   const showKeyboardRef = useRef<HTMLButtonElement>(null)
   const [listening, setListening] = useState(false)
@@ -280,9 +282,13 @@ function SearchOverlay({ open, query, onQueryChange, onClose }: SearchOverlayPro
     if (!open) return
     return pushLayer({
       id: 'search',
-      root: document.querySelector('.search-overlay'),
+      root: overlayRef.current,
       captureArrows: keyboardOpen,
       autoFocus: false,
+      // A busca e modal: o fundo (inclusive a barra superior) fica
+      // inerte e a pagina nao rola atras da tela.
+      lockScroll: true,
+      scrollWindow: false,
     })
   }, [open, keyboardOpen, pushLayer])
 
@@ -413,6 +419,7 @@ function SearchOverlay({ open, query, onQueryChange, onClose }: SearchOverlayPro
   return createPortal(
     <div
       className="search-overlay"
+      ref={overlayRef}
       role="dialog"
       aria-modal="true"
       aria-label="Pesquisar"
@@ -496,7 +503,12 @@ function SearchOverlay({ open, query, onQueryChange, onClose }: SearchOverlayPro
             onOk={onClose}
             onClose={onClose}
             onHide={() => setKeyboardOpen(false)}
-            onTyped={() => inputRef.current?.focus()}
+            onTyped={() => {
+              // Clicar numa tecla tira o foco nativo do campo; devolve o
+              // foco (nativo E do D-pad) para o campo, para o teclado
+              // fisico continuar digitando.
+              if (inputRef.current) setFocus(inputRef.current)
+            }}
             listening={listening}
             exclusive={touchOnly}
           />
@@ -510,7 +522,7 @@ function SearchOverlay({ open, query, onQueryChange, onClose }: SearchOverlayPro
               setKeyboardOpen(true)
               // No desktop, o teclado fisico continua escrevendo no campo:
               // o foco volta para o input quando o teclado virtual abre.
-              if (!touchOnly) inputRef.current?.focus()
+              if (!touchOnly && inputRef.current) setFocus(inputRef.current)
             }}
           >
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">

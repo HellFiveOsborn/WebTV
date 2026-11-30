@@ -114,6 +114,22 @@ export interface DpadLayer {
    * botao de microfone, que seria o primeiro item do DOM).
    */
   autoFocus?: boolean
+  /**
+   * false = a rolagem da JANELA nao acompanha o foco.
+   *
+   * Vale para camadas que sao overlays `position: fixed` (modal,
+   * busca): o conteudo de tras nao pode rolar enquanto o usuario
+   * navega dentro da camada. Os containers internos dela continuam
+   * rolando normalmente.
+   */
+  scrollWindow?: boolean
+  /**
+   * true = trava a rolagem da pagina enquanto a camada estiver aberta.
+   *
+   * E o que impede a pagina de tras de se mover (e a barra de rolagem
+   * de aparecer) atras de um modal ou da tela de busca.
+   */
+  lockScroll?: boolean
 }
 
 /** Estado e acoes expostos pelo contexto de D-pad. */
@@ -159,6 +175,10 @@ export function DpadProvider({
   const layersRef = useRef<DpadLayer[]>([])
   /** Tratadores de "Back", em pilha (o ultimo registrado e o primeiro). */
   const backHandlersRef = useRef<Array<() => void>>([])
+  /** Quantas camadas pediram para travar a rolagem do fundo. */
+  const scrollLocksRef = useRef(0)
+  /** `body.overflow` antes do primeiro lock (para restaurar depois). */
+  const scrollPrevRef = useRef('')
   /** Elemento com o foco (espelho, para ler dentro dos listeners). */
   const focusedRef = useRef<HTMLElement | null>(null)
 
@@ -168,6 +188,33 @@ export function DpadProvider({
     groupsRef.current.set(group.id, group)
     return () => {
       groupsRef.current.delete(group.id)
+    }
+  }, [])
+
+  /**
+   * Torna o conteudo de tras INERTE enquanto uma camada de overlay
+   * estiver aberta.
+   *
+   * As camadas de modal/busca sao renderizadas em `#overlay-root`, um
+   * irmao de `#root` dentro de `#app-frame`. Com `#root` inerte, nada
+   * da pagina de tras recebe clique, foco ou Tab - nem a barra
+   * superior, que tem `z-index` maior que a busca.
+   *
+   * A tela de fallback tambem e uma camada, mas vive DENTRO de
+   * `#root`: nesse caso nao ha pagina de tras para isolar.
+   */
+  const syncBackgroundInert = useCallback(() => {
+    const appRoot = document.getElementById('root')
+    if (!appRoot) return
+
+    const overlayOpen = layersRef.current.some(
+      layer => layer.root && !appRoot.contains(layer.root),
+    )
+
+    if (overlayOpen) {
+      if (!appRoot.hasAttribute('inert')) appRoot.setAttribute('inert', '')
+    } else {
+      appRoot.removeAttribute('inert')
     }
   }, [])
 
@@ -193,6 +240,19 @@ export function DpadProvider({
     (layer: DpadLayer) => {
       layersRef.current.push(layer)
 
+      // Trava a rolagem da pagina (contagem: camadas aninhadas, como o
+      // teclado virtual sobre a busca, nao restauram cedo demais).
+      if (layer.lockScroll) {
+        scrollLocksRef.current += 1
+        if (scrollLocksRef.current === 1) {
+          scrollPrevRef.current = document.body.style.overflow
+          document.body.style.overflow = 'hidden'
+        }
+      }
+
+      // O fundo nao pode receber clique/foco enquanto a camada existir.
+      syncBackgroundInert()
+
       // Ao abrir uma camada, o foco ENTRA nela: caso contrario o
       // controle remoto continuaria na pagina de tras.
       if (layer.autoFocus !== false) {
@@ -200,16 +260,29 @@ export function DpadProvider({
           layer.root?.querySelector<HTMLElement>(`[${DPAD_ITEM_ATTR}]`) ?? null
         if (first) {
           setFocus(first)
-          revealElement(first, { stickyTop })
+          revealElement(first, {
+            stickyTop,
+            scrollWindow: layer.scrollWindow !== false,
+          })
         }
       }
 
       return () => {
         const i = layersRef.current.findIndex(l => l.id === layer.id)
         if (i >= 0) layersRef.current.splice(i, 1)
+
+        if (layer.lockScroll) {
+          scrollLocksRef.current = Math.max(0, scrollLocksRef.current - 1)
+          if (scrollLocksRef.current === 0) {
+            document.body.style.overflow = scrollPrevRef.current
+            scrollPrevRef.current = ''
+          }
+        }
+
+        syncBackgroundInert()
       }
     },
-    [setFocus, stickyTop],
+    [setFocus, stickyTop, syncBackgroundInert],
   )
 
   const pushBack = useCallback((handler: () => void) => {
@@ -247,23 +320,34 @@ export function DpadProvider({
       // espacial dos cards: um item não pode ser pulado por estar
       // rolado para fora do container ou pela animação de abertura.
       // Ver `findFormTarget` em `lib/dpad.ts`.
-      if (layer?.root) {
+      //
+      // Uma camada SEM root (ainda montando) tambem bloqueia o fundo:
+      // o motor fica parado em vez de cair na navegacao da pagina.
+      if (layer) {
+        if (!layer.root) return
+
         const items = Array.from(
           layer.root.querySelectorAll<HTMLElement>(`[${DPAD_ITEM_ATTR}]`),
         ).filter(isFocusableElement)
         if (items.length === 0) return
 
+        const revealOptions = {
+          stickyTop,
+          direction,
+          scrollWindow: layer.scrollWindow !== false,
+        }
+
         // O foco ainda esta na pagina de tras: entra na camada.
         if (!current || !layer.root.contains(current)) {
           setFocus(items[0])
-          revealElement(items[0], { stickyTop, direction })
+          revealElement(items[0], revealOptions)
           return
         }
 
         const index = items.indexOf(current)
         if (index === -1) {
           setFocus(items[0])
-          revealElement(items[0], { stickyTop, direction })
+          revealElement(items[0], revealOptions)
           return
         }
 
@@ -271,7 +355,7 @@ export function DpadProvider({
         if (!target) return
 
         setFocus(target.target)
-        revealElement(target.target, { stickyTop, direction })
+        revealElement(target.target, revealOptions)
         return
       }
 
@@ -417,6 +501,11 @@ export function DpadProvider({
       if (e.key === 'Enter' || e.key === ' ') {
         const current = focusedRef.current
         if (!current) return
+        // Camada aberta: o OK so ativa o que esta DENTRO dela. O foco
+        // pode ter ficado na pagina de tras (clique antes de abrir, por
+        // exemplo) - nesse caso o Enter nao pode acionar o fundo.
+        const active = layersRef.current[layersRef.current.length - 1]
+        if (active && (!active.root || !active.root.contains(current))) return
         const tag = current.tagName
         if (tag === 'INPUT' || tag === 'TEXTAREA') return
         // O teclado virtual trata o Enter dele mesmo (digita a tecla
@@ -439,6 +528,9 @@ export function DpadProvider({
       const target = e.target as HTMLElement | null
       const item = target?.closest<HTMLElement>(`[${DPAD_ITEM_ATTR}]`)
       if (!item) return
+      // Com uma camada aberta, clicar no fundo nao rouba o foco dela.
+      const layer = layersRef.current[layersRef.current.length - 1]
+      if (layer && (!layer.root || !layer.root.contains(item))) return
       setFocus(item)
     }
 

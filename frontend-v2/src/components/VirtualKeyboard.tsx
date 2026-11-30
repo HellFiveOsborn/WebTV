@@ -209,11 +209,24 @@ export function VirtualKeyboard({
       const typingInField = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA'
 
       // No modo exclusivo, as setas SEMPRE navegam no teclado virtual.
-      // No modo mouse+teclado, as setas pertencem ao campo de texto.
+      // No modo mouse+teclado, esquerda/direita pertencem ao campo de
+      // texto (cursor), mas cima/baixo ENTRAM no teclado: sem isso o
+      // controle remoto/teclado fisico ficaria preso no campo, com as
+      // setas sem efeito (o teclado virtual e o motor ignoravam a tecla).
       if (typingInField && !exclusive) {
         if (e.key === 'Enter') {
           e.preventDefault()
           onOk()
+          return
+        }
+
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault()
+          const el = hideFocused ? hideRef.current : keyRefs.current[row]?.[col]
+          if (el) {
+            setFocus(el)
+            el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+          }
         }
         return
       }
@@ -268,7 +281,7 @@ export function VirtualKeyboard({
 
     document.addEventListener('keydown', onKeyDown, { capture: true })
     return () => document.removeEventListener('keydown', onKeyDown, { capture: true })
-  }, [row, col, rows, move, press, exclusive, onOk, hideFocused])
+  }, [row, col, rows, move, press, exclusive, onOk, hideFocused, setFocus])
 
   // Mantem a tecla ativa visivel.
   useEffect(() => {
@@ -281,11 +294,18 @@ export function VirtualKeyboard({
    * No modo exclusivo (TV), a tecla ativa recebe o foco do D-pad: e o
    * que o usuario ve destacado e o que o "OK" (Enter) aciona.
    *
+   * No desktop, o teclado so assume o foco quando ele JA esta dentro
+   * dele (o usuario entrou com cima/baixo ou clicou numa tecla); com o
+   * foco no campo de texto, o teclado fisico continua digitando.
+   *
    * O botao "Recolher teclado" tambem recebe o foco quando o D-pad sobe
    * ate o cabecalho: e a saida do teclado para o controle remoto.
    */
   useEffect(() => {
-    if (!exclusive) return
+    const root = rootRef.current
+    const ownsFocus = exclusive || !!root?.contains(document.activeElement)
+    if (!ownsFocus) return
+
     if (hideFocused) {
       const el = hideRef.current
       if (el) setFocus(el)

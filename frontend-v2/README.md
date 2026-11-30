@@ -329,7 +329,7 @@ O D-pad funciona com **grupos** e **camadas**:
 | Conceito | O que e | Onde |
 |---|---|---|
 | **Grupo** | Um conjunto de itens da mesma tela. As setas andam dentro dele. | Barra superior, Top 10, cada linha de canais, grid. |
-| **Camada** | Um modal por cima (configuracoes, busca). Enquanto ela estiver no topo, as setas **nao vazam** para a pagina de tras. | `ModalDialog`, `SearchOverlay`. |
+| **Camada** | Um modal por cima (configuracoes, busca). Enquanto ela estiver no topo, as setas **nao vazam** para a pagina de tras; o fundo (`#root`) fica `inert` e a rolagem da pagina e travada. | `ModalDialog`, `SearchOverlay`. |
 
 Regras:
 
@@ -377,7 +377,8 @@ esmaecimento.
 |---|---|
 | **Rolagem infinita** | A linha e uma janela virtual: o card vizinho pode nao estar montado. A linha recentraliza a janela e devolve `pending`; o motor espera o remount e o foco segue para o item recem-montado (`pendingIndexRef`). |
 | **Alinhamento no snap** | O `revealElement` alinha o item no ponto de `scroll-snap` do container (e nao numa rolagem minima) e desliga o snap durante o ajuste - senao o navegador re-snapa e puxa o item para fora do foco. |
-| **Teclado virtual** | Na TV (`pointer: coarse`) o teclado virtual e o metodo de entrada: as setas navegam entre as teclas e o foco do D-pad fica na tecla ativa. O campo de texto nao recebe foco (evita o teclado do SO). |
+| **Fundo da camada** | Com um modal ou a busca aberta, `#root` recebe `inert`: a barra superior e o catalogo nao recebem clique, foco nem `Tab`. A busca tambem cobre a barra (`z-index` acima) e as camadas travam a rolagem do `body` com contagem (o teclado virtual sobre a busca nao destrava cedo). |
+| **Teclado virtual** | Na TV (`pointer: coarse`) o teclado virtual e o metodo de entrada: as setas navegam entre as teclas e o foco do D-pad fica na tecla ativa. O campo de texto nao recebe foco (evita o teclado do SO). No desktop, com o campo focado, esquerda/direita movem o **cursor** e cima/baixo **entram** no teclado virtual; a partir dai as setas navegam as teclas. |
 | **Campo de URL no D-pad** | O campo da API **e** um item do D-pad (`data-dpad-item`): sem o atributo, o controle remoto passava direto por ele e nao havia como focalizar a URL para troca-la. Com o cursor dentro do campo, esquerda/direita movem o **cursor** (o motor ignora os editaveis) e cima/baixo movem o **foco** para fora - a saida que o motor da as setas verticais num campo de linha unica. `Enter` no campo aplica a URL. |
 | **Clique do mouse** | Tambem move o foco do D-pad - senao o controle remoto "pularia" para outro lugar depois de navegar com o mouse. |
 | **`outline` nativo** | Desligado (o anel branco do navegador). O destaque e desenhado com `box-shadow`, que nao e cortado pelo `overflow` dos carrosséis. |

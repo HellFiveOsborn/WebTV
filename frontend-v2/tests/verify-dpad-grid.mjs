@@ -112,6 +112,9 @@ const b1 = await focusState()
 console.log(`7) foco na busca: ${JSON.stringify(b1)}`)
 
 // As setas devem ficar com o teclado virtual (nao mover o foco da pagina).
+// O teclado comeca recolhido: abre pelo botao "Mostrar teclado".
+await page.locator('.vkb-show').click()
+await page.waitForSelector('.vkb', { timeout: 10000 })
 await page.locator('.vkb').click({ position: { x: 5, y: 5 } })
 await press('ArrowRight', 2)
 const vkbActive = await page.evaluate(() => {
@@ -126,10 +129,13 @@ await page.keyboard.press('Enter')
 await page.waitForTimeout(400)
 console.log(`9) Enter digitou: "${await page.locator('.search-overlay-input').inputValue()}"`)
 
-// Esc fecha a busca.
+// Esc recolhe o teclado; o segundo fecha a busca.
+await page.keyboard.press('Escape')
+await page.waitForTimeout(400)
+console.log(`10) Esc recolhe o teclado: ${(await page.locator('.vkb').count()) === 0}`)
 await page.keyboard.press('Escape')
 await page.waitForTimeout(500)
-console.log(`10) Esc fecha a busca: ${(await page.locator('.search-overlay').count()) === 0}`)
+console.log(`11) Esc fecha a busca: ${(await page.locator('.search-overlay').count()) === 0}`)
 
 await page.close()
 await browser.close()

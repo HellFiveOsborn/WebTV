@@ -87,13 +87,12 @@ export function ModalDialog({ open, title, children, onClose }: ModalDialogProps
     const focusables = getFocusables()
     ;(focusables[0] ?? panelRef.current)?.focus()
 
-    // Trava a rolagem do fundo enquanto o modal esta aberto.
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-
     return () => {
-      document.body.style.overflow = prevOverflow
-      previouslyFocused.current?.focus()
+      // O motor deixa `#root` inerte enquanto a camada existir; o
+      // `inert` so sai no cleanup da camada (que roda depois deste).
+      // Espera um frame para devolver o foco ao botao que abriu o modal.
+      const previous = previouslyFocused.current
+      requestAnimationFrame(() => previous?.focus())
     }
   }, [open, getFocusables])
 
@@ -101,7 +100,12 @@ export function ModalDialog({ open, title, children, onClose }: ModalDialogProps
   // topo, as setas nao vazam para a pagina de tras.
   useEffect(() => {
     if (!open) return
-    return pushLayer({ id: `modal:${title}`, root: panelRef.current })
+    return pushLayer({
+      id: `modal:${title}`,
+      root: panelRef.current,
+      lockScroll: true,
+      scrollWindow: false,
+    })
   }, [open, title, pushLayer])
   // Esc (Back) fecha o modal: o tratador fica no topo da pilha enquanto
   // o modal estiver aberto.

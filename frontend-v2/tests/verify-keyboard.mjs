@@ -27,6 +27,9 @@ await page.waitForSelector('.top-body', { timeout: 30000 })
 await page.waitForTimeout(1000)
 
 await page.locator('[aria-label="Pesquisar"]').click()
+await page.waitForSelector('.search-overlay', { timeout: 10000 })
+// O teclado virtual comeca recolhido: abre pelo botao "Mostrar teclado".
+await page.locator('.vkb-show').click()
 await page.waitForSelector('.vkb', { timeout: 10000 })
 await page.waitForTimeout(500)
 

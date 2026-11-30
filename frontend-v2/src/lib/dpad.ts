@@ -390,6 +390,14 @@ export interface RevealOptions {
    * horizontal (carrosseis) ou vertical (listas de canais, corpo do modal).
    */
   direction?: DpadDirection
+  /**
+   * false = NAO rola a janela (`window.scrollBy`).
+   *
+   * Camadas modais sao overlays `position: fixed`: o conteudo de tras
+   * nao pode se mover quando o foco anda dentro delas. So os containers
+   * da propria camada (o corpo do modal, a tela de busca) rolam.
+   */
+  scrollWindow?: boolean
 }
 
 /**
@@ -427,6 +435,10 @@ export function revealElement(el: HTMLElement, options: RevealOptions = {}): voi
   }
 
   // --- 2) rolagem da pagina ------------------------------------------
+  // Camadas modais passam `scrollWindow: false`: o overlay e fixo e a
+  // pagina de tras nao pode rolar junto com o foco.
+  if (options.scrollWindow === false) return
+
   const stickyTop = options.stickyTop ?? 0
   const eRect = el.getBoundingClientRect()
   const viewportBottom = window.innerHeight

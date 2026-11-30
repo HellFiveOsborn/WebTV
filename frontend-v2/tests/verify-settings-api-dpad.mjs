@@ -7,7 +7,8 @@
  *   4. cima/baixo movem o FOCO para fora do campo (a saida);
  *   5. Esc fecha o modal.
  *   6. a secao de DIAGNOSTICO nao existe mais no modal;
- *   7. NENHUM controle do modal fica vermelho (foco usa anel neutro).
+ *   7. nenhum estado de FOCO do D-pad fica vermelho (a cor de marca
+ *      dos botoes e do switch continua la - foco e elevacao, nao anel).
  *
  * Run: $env:CDP_URL="http://127.0.0.1:9333"; node frontend-v2/tests/verify-settings-api-dpad.mjs
  */
@@ -174,10 +175,12 @@ console.log(`8) secoes do modal: ${sections.join(' | ')}`)
 const noDiagnostico = !sections.some(s => s.toUpperCase().includes('DIAGNOSTICO'))
 console.log(`   secao de diagnostico removida: ${noDiagnostico}`)
 
-// Nenhum controle do modal pode usar vermelho: o foco e neutro
-// (`--focus-ring`) e o vermelho fica reservado para ERRO de verdade
-// (mensagem de erro, campo invalido).
-const redControls = await page.evaluate(() => {
+// Nenhum estado de FOCO do D-pad pode INTRODUZIR vermelho. A cor de
+// marca (botoes primarios, switch ligado) continua la - o que importa
+// e o que o foco ACRESCENTA. A checagem mede cada item sem a classe,
+// aplica `dpad-focused` e compara: so conta o vermelho que apareceu
+// no estado focado (anel, halo, sombra, borda).
+const redFocus = await page.evaluate(() => {
   const dialog = document.querySelector('[role="dialog"]')
   const reddish = value => {
     const m = String(value).match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/)
@@ -187,22 +190,44 @@ const redControls = await page.evaluate(() => {
     if (a === 0) return false
     return r > 90 && r > g * 1.8 && r > b * 1.8
   }
+  const props = ['backgroundColor', 'borderTopColor', 'boxShadow', 'color']
+  const items = Array.from(dialog.querySelectorAll('[data-dpad-item]'))
   const found = []
-  const walk = el => {
-    const cs = getComputedStyle(el)
-    for (const prop of ['backgroundColor', 'borderTopColor', 'boxShadow', 'color']) {
-      if (reddish(cs[prop])) {
-        found.push(`${el.tagName}.${el.className} [${prop}] = ${cs[prop]}`)
+
+  for (const el of items) {
+    const focusedEl = document.querySelector('.dpad-focused')
+    if (focusedEl) focusedEl.classList.remove('dpad-focused')
+
+    const snap = () => {
+      const cs = getComputedStyle(el)
+      const p = getComputedStyle(el, '::after')
+      return {
+        backgroundColor: cs.backgroundColor,
+        borderTopColor: cs.borderTopColor,
+        boxShadow: cs.boxShadow,
+        color: cs.color,
+        '::after': p.boxShadow,
       }
     }
-    for (const child of el.children) walk(child)
+
+    const before = snap()
+    el.classList.add('dpad-focused')
+    const after = snap()
+    el.classList.remove('dpad-focused')
+
+    const label =
+      el.getAttribute('aria-label') || el.textContent?.trim().slice(0, 24) || el.className
+    for (const key of [...props, '::after']) {
+      if (after[key] !== before[key] && reddish(after[key])) {
+        found.push(`${label} [${key}] passou a ${after[key]}`)
+      }
+    }
   }
-  walk(dialog)
   return found
 })
-console.log(`9) controles vermelhos no modal: ${redControls.length}`)
-redControls.slice(0, 5).forEach(r => console.log(`   ${r}`))
-const noRed = redControls.length === 0
+console.log(`9) vermelho introduzido pelo foco: ${redFocus.length}`)
+redFocus.slice(0, 5).forEach(r => console.log(`   ${r}`))
+const noRed = redFocus.length === 0
 
 // O campo da URL e alcancado sem pular nenhum item (navegacao por
 // LINHAS: cima/baixo trocam de linha, e nao ha heuristica que descarte
