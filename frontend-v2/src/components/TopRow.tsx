@@ -1,7 +1,8 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { EmbedcanaisChannel } from '../lib/parseEmbedcanais'
 import { RankedChannel, topReasons } from '../lib/ranking'
 import { ChannelCard } from './ChannelCard'
+import { ChannelPreview } from './ChannelPreview'
 import { useDpadGroup } from './useDpad'
 import { DpadMoveResult, DPAD_ITEM_ATTR } from '../lib/dpad.js'
 interface TopRowProps {
@@ -11,6 +12,8 @@ interface TopRowProps {
   channels: RankedChannel[]
   /** Chamado quando o usuario abre um canal (registra o uso). */
   onOpen?: (channel: EmbedcanaisChannel) => void
+  /** Exibe a previa silenciosa tambem no card grande do primeiro lugar. */
+  previewEnabled?: boolean
 }
 
 /**
@@ -21,8 +24,9 @@ interface TopRowProps {
  * horizontal - as setas andam do #1 para o #2, do #2 para o #3, e assim
  * por diante.
  */
-export function TopRow({ title, subtitle, channels, onOpen }: TopRowProps) {
+export function TopRow({ title, subtitle, channels, onOpen, previewEnabled = true }: TopRowProps) {
   const bodyRef = useRef<HTMLDivElement | null>(null)
+  const [featuredFocused, setFeaturedFocused] = useState(false)
 
   /**
    * Movimento horizontal do D-pad no bloco Top 10.
@@ -97,6 +101,8 @@ export function TopRow({ title, subtitle, channels, onOpen }: TopRowProps) {
             rel="noopener noreferrer"
             title={`${featured.channel.name} - ${featured.channel.category}`}
             {...{ [DPAD_ITEM_ATTR]: true }}
+            onFocus={() => setFeaturedFocused(true)}
+            onBlur={() => setFeaturedFocused(false)}
             onClick={() => onOpen?.(featured.channel)}
           >
             {featured.channel.image ? (
@@ -114,6 +120,10 @@ export function TopRow({ title, subtitle, channels, onOpen }: TopRowProps) {
                 {(featured.channel.name || '?').charAt(0).toUpperCase()}
               </span>
             )}
+            <ChannelPreview
+              href={featured.channel.href}
+              active={previewEnabled && featuredFocused}
+            />
           </a>
 
           <div className="top-info">
@@ -137,7 +147,11 @@ export function TopRow({ title, subtitle, channels, onOpen }: TopRowProps) {
                 <span className="top-list-rank" aria-hidden="true">
                   {i + 2}
                 </span>
-                <ChannelCard channel={ranked.channel} onSelect={onOpen} />
+                <ChannelCard
+                  channel={ranked.channel}
+                  onSelect={onOpen}
+                  previewEnabled={previewEnabled}
+                />
               </li>
             ))}
           </ul>

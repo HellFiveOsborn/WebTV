@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { EmbedcanaisChannel } from '../lib/parseEmbedcanais'
 import { DPAD_ITEM_ATTR } from '../lib/dpad.js'
+import { ChannelPreview } from './ChannelPreview'
 
 interface ChannelCardProps {
   channel: EmbedcanaisChannel
@@ -13,6 +15,8 @@ interface ChannelCardProps {
    * existe so para avisar o app Kotlin de qual canal foi escolhido.
    */
   onSelect?: (channel: EmbedcanaisChannel) => void
+  /** Exibe o canal sem som sobre o logo depois que o card recebe foco. */
+  previewEnabled?: boolean
 }
 
 /**
@@ -28,7 +32,9 @@ interface ChannelCardProps {
  *
  * O `data-dpad-item` marca o card como alvo do controle remoto.
  */
-export function ChannelCard({ channel, rank, onSelect }: ChannelCardProps) {
+export function ChannelCard({ channel, rank, onSelect, previewEnabled = true }: ChannelCardProps) {
+  const [focused, setFocused] = useState(false)
+
   return (
     <a
       className="card"
@@ -37,6 +43,8 @@ export function ChannelCard({ channel, rank, onSelect }: ChannelCardProps) {
       rel="noopener noreferrer"
       title={`${channel.name} - ${channel.category}`}
       {...{ [DPAD_ITEM_ATTR]: true }}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       onClick={() => onSelect?.(channel)}
     >
       {rank !== undefined && (
@@ -63,6 +71,7 @@ export function ChannelCard({ channel, rank, onSelect }: ChannelCardProps) {
             {(channel.name || '?').charAt(0).toUpperCase()}
           </span>
         )}
+        <ChannelPreview href={channel.href} active={previewEnabled && focused} />
       </span>
       <span className="card-name">{channel.name || '(sem nome)'}</span>
       <span className="card-cat">{channel.category}</span>

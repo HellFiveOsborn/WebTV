@@ -12,6 +12,7 @@ import { loadInitialCatalog, revalidateCatalog } from './lib/catalogLoader'
 import { clearApiUrl, resolveChannelsUrl, writeApiUrl } from './lib/apiUrl'
 import { EmbedcanaisCatalog } from './lib/parseEmbedcanais'
 import { Theme, readTheme, writeTheme } from './lib/theme'
+import { readPreviewEnabled, writePreviewEnabled } from './lib/previewSettings'
 import { UsageMap, readUsage, recordOpen } from './lib/usage'
 import { RankedChannel, rankChannels } from './lib/ranking'
 import { eventBus } from './lib/events'
@@ -63,6 +64,8 @@ function AppContent() {
   const [cacheStatus, setCacheStatus] = useState<CacheStatus<EmbedcanaisCatalog> | null>(null)
   /** Tema da interface (dark = padrao). */
   const [theme, setTheme] = useState<Theme>('dark')
+  /** Previa silenciosa dos canais ao receber foco. */
+  const [previewEnabled, setPreviewEnabled] = useState(true)
   /** Historico de uso dos canais (alimenta o ranking do Top 10). */
   const [usage, setUsage] = useState<UsageMap>({})
   /**
@@ -71,9 +74,10 @@ function AppContent() {
    */
   const [apiUrl, setApiUrl] = useState<string | null>(null)
 
-  // Carrega tema e historico do storage unificado (assincrono).
+  // Carrega preferencias e historico do storage unificado (assincrono).
   useEffect(() => {
     void readTheme().then(setTheme)
+    void readPreviewEnabled().then(setPreviewEnabled)
     void readUsage().then(setUsage)
   }, [])
 
@@ -96,6 +100,14 @@ function AppContent() {
     setTheme(prev => {
       const next: Theme = prev === 'dark' ? 'light' : 'dark'
       void writeTheme(next)
+      return next
+    })
+  }, [])
+
+  const handleTogglePreview = useCallback(() => {
+    setPreviewEnabled(prev => {
+      const next = !prev
+      void writePreviewEnabled(next)
       return next
     })
   }, [])
@@ -376,6 +388,8 @@ function AppContent() {
             strategyLabel={state ? STRATEGY_LABEL[state.strategy] : '-'}
             theme={theme}
             onToggleTheme={handleToggleTheme}
+            previewEnabled={previewEnabled}
+            onTogglePreview={handleTogglePreview}
             onRefresh={() => void run(true)}
             onClearCache={handleClearCache}
             buildApiUrl={API_URL}
@@ -405,6 +419,7 @@ function AppContent() {
               }
               channels={featured}
               onOpen={openChannel}
+              previewEnabled={previewEnabled}
             />
 
             {rows.map(row => (
@@ -414,6 +429,7 @@ function AppContent() {
                 subtitle={`${row.channels.length} canais`}
                 channels={row.channels}
                 onOpen={openChannel}
+                previewEnabled={previewEnabled}
               />
             ))}
           </>
@@ -434,7 +450,7 @@ function AppContent() {
             <ul className="grid" ref={attachGrid}>
               {byCategory.map(ch => (
                 <li key={ch.id || ch.slug}>
-                  <ChannelCard channel={ch} onSelect={openChannel} />
+                  <ChannelCard channel={ch} onSelect={openChannel} previewEnabled={previewEnabled} />
                 </li>
               ))}
             </ul>
@@ -455,7 +471,7 @@ function AppContent() {
               <ul className="grid" ref={attachGrid}>
                 {byCategory.map(ch => (
                   <li key={ch.id || ch.slug}>
-                    <ChannelCard channel={ch} onSelect={openChannel} />
+                    <ChannelCard channel={ch} onSelect={openChannel} previewEnabled={previewEnabled} />
                   </li>
                 ))}
               </ul>

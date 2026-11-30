@@ -14,6 +14,9 @@ interface SettingsPanelProps {
   theme: Theme
   /** Alterna o tema (claro <-> escuro). */
   onToggleTheme: () => void
+  /** Previa silenciosa ao focar um canal. */
+  previewEnabled: boolean
+  onTogglePreview: () => void
   onRefresh: () => void
   onClearCache: () => void
   /** URL da API embutida no build (o padrao). */
@@ -43,6 +46,8 @@ export function SettingsPanel({
   strategyLabel,
   theme,
   onToggleTheme,
+  previewEnabled,
+  onTogglePreview,
   onRefresh,
   onClearCache,
   buildApiUrl,
@@ -78,6 +83,25 @@ export function SettingsPanel({
             title={isDark ? 'Tema escuro (ativo)' : 'Tema claro'}
             {...{ [DPAD_ITEM_ATTR]: true }}
             onClick={onToggleTheme}
+          />
+        </div>
+
+        <div className="settings-row">
+          <span className="settings-label">
+            Prévia dos canais
+            <span className="settings-hint">Exibe uma prévia ao focar em um canal</span>
+          </span>
+
+          <button
+            type="button"
+            className="settings-toggle"
+            role="switch"
+            aria-checked={previewEnabled}
+            aria-pressed={previewEnabled}
+            aria-label="Prévia dos canais"
+            title={previewEnabled ? 'Prévia dos canais (ativa)' : 'Prévia dos canais (desativada)'}
+            {...{ [DPAD_ITEM_ATTR]: true }}
+            onClick={onTogglePreview}
           />
         </div>
       </section>

@@ -1556,6 +1556,37 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
   padding: 7%;
 }
 
+/* Previa silenciosa: cobre somente a caixa do logo, sem capturar o foco. */
+.channel-preview {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+  pointer-events: none;
+  animation: channel-preview-in 0.45s ease both;
+}
+
+@keyframes channel-preview-in {
+  from {
+    opacity: 0;
+    transform: scale(1.035);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .channel-preview {
+    animation: none;
+  }
+}
+
 /*
  * No tema claro, varios logos sao brancos com fundo transparente e
  * somem em cima de um thumb claro. Um halo escuro simetrico em volta da

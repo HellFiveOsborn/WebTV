@@ -12,6 +12,8 @@ interface RowProps {
   subtitle?: string
   /** Chamado quando o usuario abre um canal (registra o uso). */
   onOpen?: (channel: EmbedcanaisChannel) => void
+  /** Permite desligar as previas sem alterar a navegacao dos cards. */
+  previewEnabled?: boolean
 }
 
 /** Quantidade MINIMA de canais montados ao mesmo tempo (janela virtual). */
@@ -48,7 +50,7 @@ const LOAD_MARGIN = 200
  * recentraliza a janela e devolve `pending` - o motor espera o remount
  * e o foco segue para o item recem-montado.
  */
-export function Row({ title, channels, subtitle, onOpen }: RowProps) {
+export function Row({ title, channels, subtitle, onOpen, previewEnabled = true }: RowProps) {
   const trackRef = useRef<HTMLUListElement | null>(null)
   const { setFocus } = useDpad()
   /**
@@ -380,7 +382,7 @@ export function Row({ title, channels, subtitle, onOpen }: RowProps) {
               className="row-item"
               data-dpad-index={start + i}
             >
-              <ChannelCard channel={ch} onSelect={onOpen} />
+              <ChannelCard channel={ch} onSelect={onOpen} previewEnabled={previewEnabled} />
             </li>
           ))}
 

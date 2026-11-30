@@ -15,6 +15,7 @@
  *   `usage`    - historico de uso (canais abertos: frequencia/recencia)
  *   `theme`    - preferencia de tema (claro/escuro)
  *   `apiUrl`   - URL da API do catalogo escolhida pelo usuario
+ *   `preview`  - preferencia da previa automatica dos canais
  *
  * REGRAS:
  *   - a API e assincrona (Promise), igual em todos os stores;
@@ -25,7 +26,7 @@
  */
 
 /** Nome de um namespace (store) do banco local. */
-export type Namespace = 'catalog' | 'usage' | 'theme' | 'apiUrl'
+export type Namespace = 'catalog' | 'usage' | 'theme' | 'apiUrl' | 'preview'
 
 /** Todos os namespaces conhecidos. */
 export const NAMESPACES: readonly Namespace[] = [
@@ -33,10 +34,11 @@ export const NAMESPACES: readonly Namespace[] = [
   'usage',
   'theme',
   'apiUrl',
+  'preview',
 ] as const
 
 /** Versao do banco local. Incrementar dispara a migracao. */
-export const DB_VERSION = 1
+export const DB_VERSION = 2
 
 /** Nome do banco IndexedDB. */
 export const DB_NAME = 'webtv-v2'
@@ -50,6 +52,7 @@ export const LEGACY_KEYS: Record<Namespace, string> = {
   usage: 'webtv:v2:usage',
   theme: 'webtv:v2:theme',
   apiUrl: 'webtv:v2:apiUrl',
+  preview: 'webtv:v2:preview',
 }
 
 /* ------------------------------------------------------------------ *
