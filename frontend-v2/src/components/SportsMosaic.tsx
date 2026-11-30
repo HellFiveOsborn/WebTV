@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { fetchFootballByDate, FootballMatch, futureDates, localDateISO } from '../lib/sports'
+import { fetchFootballByDate, FootballMatch, futureDates, isMatchLive, localDateISO } from '../lib/sports'
 import { getOverlayRoot } from '../lib/overlayRoot'
 import { useDpad } from './useDpad'
 
@@ -41,28 +41,25 @@ function initials(name: string): string {
     .toUpperCase() || name.charAt(0).toUpperCase()
 }
 
-function Team({ name, image, side }: { name: string; image?: string; side: 'home' | 'away' }) {
+function TeamCrest({ name, image }: { name: string; image?: string }) {
   return (
-    <div className={`match-team ${side}`}>
-      <span className="match-team-crest">
-        <span aria-hidden="true">{initials(name)}</span>
-        {image && (
-          <img
-            src={image}
-            alt=""
-            loading="lazy"
-            onError={event => {
-              event.currentTarget.style.display = 'none'
-            }}
-          />
-        )}
-      </span>
-      <span className="match-team-name">{name}</span>
-    </div>
+    <span className="match-team-crest">
+      <span aria-hidden="true">{initials(name)}</span>
+      {image && (
+        <img
+          src={image}
+          alt=""
+          loading="lazy"
+          onError={event => {
+            event.currentTarget.style.display = 'none'
+          }}
+        />
+      )}
+    </span>
   )
 }
 
-function MatchCard({ match }: { match: FootballMatch }) {
+function MatchCard({ match, live }: { match: FootballMatch; live: boolean }) {
   const time = match.datetime.slice(11, 16)
   return (
     // Card de consulta: nao recebe foco do D-pad (navegar e so pela
@@ -70,17 +67,36 @@ function MatchCard({ match }: { match: FootballMatch }) {
     <article
       className="match-card"
       data-match-id={match.key}
-      aria-label={`${match.home.name} contra ${match.away.name}, às ${time}, ${match.competition}`}
+      aria-label={[
+        `${match.home.name} contra ${match.away.name}`,
+        `às ${time}`,
+        match.competition,
+        live ? 'partida em andamento' : null,
+      ]
+        .filter(Boolean)
+        .join(', ')}
     >
       <header className="match-card-head">
-        <span className="match-competition">{match.competition}</span>
+        <span className="match-card-meta">
+          <span className="match-competition">{match.competition}</span>
+          {live && (
+            <span className="match-live">
+              <span className="match-live-dot" aria-hidden="true" />
+              Partida em andamento
+            </span>
+          )}
+        </span>
         <time className="match-time" dateTime={match.datetime}>{time}</time>
       </header>
 
+      {/* Duas linhas: escudos com o separador no meio, nomes abaixo - o
+          "×" divide a linha dos escudos e sempre fica no centro deles. */}
       <div className="match-teams">
-        <Team name={match.home.name} image={match.home.image} side="home" />
+        <TeamCrest name={match.home.name} image={match.home.image} />
         <span className="match-versus" aria-hidden="true">×</span>
-        <Team name={match.away.name} image={match.away.image} side="away" />
+        <TeamCrest name={match.away.name} image={match.away.image} />
+        <span className="match-team-name home">{match.home.name}</span>
+        <span className="match-team-name away">{match.away.name}</span>
       </div>
 
       <footer className="match-broadcast">
@@ -124,6 +140,9 @@ export function SportsMosaic({ open, onClose }: SportsMosaicProps) {
   const [matches, setMatches] = useState<FootballMatch[]>([])
   const [status, setStatus] = useState<LoadState>('loading')
   const [attempt, setAttempt] = useState(0)
+  // Relogio reavaliado enquanto o mosaico fica aberto: o aviso de "ao vivo"
+  // precisa entrar e sair de cena na hora certa, nao na hora da abertura.
+  const [now, setNow] = useState(() => new Date())
   const { pushLayer, pushBack, setFocus } = useDpad()
   const dateLabel = useMemo(() => formatDate(selectedDate), [selectedDate])
   const dates = useMemo(() => futureDates(today), [today])
@@ -135,6 +154,12 @@ export function SportsMosaic({ open, onClose }: SportsMosaicProps) {
     autoFocused.current = false
     setToday(day)
     setSelectedDate(day)
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const timer = window.setInterval(() => setNow(new Date()), 30_000)
+    return () => window.clearInterval(timer)
   }, [open])
 
   useEffect(() => {
@@ -300,9 +325,20 @@ export function SportsMosaic({ open, onClose }: SportsMosaicProps) {
 
         {status === 'success' && matches.length === 0 && (
           <div className="sports-state" role="status">
-            <svg className="sports-state-icon" viewBox="0 0 48 48" width="52" height="52" aria-hidden="true">
-              <circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" strokeWidth="2" />
-              <path d="M24 15l6 4.5-2.3 7h-7.4l-2.3-7L24 15Zm0-10v10M11 17l7 2.5M13 36l7.3-9.5M35 36l-7.3-9.5M37 17l-7 2.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+            {/* Bola de futebol: herda a cor do estado via currentColor. */}
+            <svg
+              className="sports-state-icon"
+              viewBox="-20 0 190 190"
+              width="80"
+              height="80"
+              aria-hidden="true"
+            >
+              <path
+                fillRule="evenodd"
+                clipRule="evenodd"
+                d="M76.54 148.71c-61.79 0-59-88.29-1-88.29 57.8 0 57.46 88.29 1 88.29m29.52-46.08-16.12-7.41-1.38-19.5 12.09-.39c-6.11-5.49-14.49-9-25.17-9-.93 0-1.84 0-2.73.09l4.87 5.85-15.73 11.42-17.49-2.27a39.4 39.4 0 0 0-6 12.86l6.45 15-6 7.85A35.32 35.32 0 0 0 52.54 136l8.52-1.39 6.55 7.4c2.88.5 5.797.748 8.72.74a40.1 40.1 0 0 0 11.91-1.72l1-14.85 16.53-12 4.3 6.13a43.56 43.56 0 0 0 1.73-25.61zm-56.62 7.28 13-17.81 21.42 7v22.6l-20.7 6.5z"
+                fill="currentColor"
+              />
             </svg>
             <h3>{selectedDate === today ? 'Nenhum jogo masculino hoje' : 'Nenhum jogo masculino nesta data'}</h3>
             <p>Não há partidas de futebol masculino na programação desta data.</p>
@@ -312,7 +348,9 @@ export function SportsMosaic({ open, onClose }: SportsMosaicProps) {
 
         {status === 'success' && matches.length > 0 && (
           <div className="sports-grid">
-            {matches.map(match => <MatchCard match={match} key={match.key} />)}
+            {matches.map(match => (
+              <MatchCard match={match} key={match.key} live={isMatchLive(match, now)} />
+            ))}
           </div>
         )}
       </div>

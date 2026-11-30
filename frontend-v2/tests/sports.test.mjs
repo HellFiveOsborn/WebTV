@@ -21,7 +21,7 @@ execFileSync(process.execPath, [
 ], { cwd: V2_ROOT, stdio: 'pipe' })
 const outFile = resolve(OUT_DIR, 'sports.js')
 assert.ok(existsSync(outFile))
-const { localDateISO, futureDates, sportsEventsUrl, parseFootballMatches } = await import(pathToFileURL(outFile).href)
+const { localDateISO, futureDates, sportsEventsUrl, parseFootballMatches, isMatchLive } = await import(pathToFileURL(outFile).href)
 
 const team = (name, image = `https://img.test/${name}.png`) => ({ name, image })
 const event = (id, datetime, home, away, channels = []) => ({
@@ -107,4 +107,19 @@ test('sports: payload vazio ou parcialmente invalido nao quebra a tela', () => {
   assert.deepEqual(parseFootballMatches(null, TODAY), [])
   assert.deepEqual(parseFootballMatches({}, TODAY), [])
   assert.deepEqual(parseFootballMatches({ competitions: { national: [{ events: [{}] }] } }, TODAY), [])
+})
+
+test('sports: ao vivo segue a janela de transmissao no relogio de Brasilia', () => {
+  // 20:30 UTC = 17:30 em Brasilia.
+  const now = new Date('2026-11-30T20:30:00Z')
+  assert.equal(isMatchLive({ datetime: '2026-11-30T16:00:00' }, now), true)
+  // 1h50 de jogo: ainda no ar.
+  assert.equal(isMatchLive({ datetime: '2026-11-30T15:40:00' }, now), true)
+  // 3h de jogo: acabou.
+  assert.equal(isMatchLive({ datetime: '2026-11-30T14:00:00' }, now), false)
+  // Ainda nao comecou.
+  assert.equal(isMatchLive({ datetime: '2026-11-30T20:00:00' }, now), false)
+  // Outro dia, mesmo horario.
+  assert.equal(isMatchLive({ datetime: '2026-11-29T16:00:00' }, now), false)
+  assert.equal(isMatchLive({ datetime: 'datetime invalido' }, now), false)
 })

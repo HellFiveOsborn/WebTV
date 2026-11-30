@@ -139,6 +139,43 @@ export function parseFootballMatches(payload: unknown, selectedDate: string): Fo
   )
 }
 
+/**
+ * A API nao informa placar nem status: "ao vivo" sai da janela de
+ * transmissao - do inicio ate ~2h depois (tempo de jogo mais acrescimos),
+ * no relogio de Brasilia, o mesmo do `datetime` sem timezone da API.
+ */
+const LIVE_WINDOW_MINUTES = 120
+
+const BRASILIA_CLOCK = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Sao_Paulo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+})
+
+function brasiliaNow(now: Date): { date: string; minute: number } {
+  const parts = BRASILIA_CLOCK.formatToParts(now)
+  const value = (type: string): string => parts.find(part => part.type === type)?.value ?? '0'
+  // Alguns motores devolvem hora "24" na virada do dia.
+  const hour = Math.min(23, Number(value('hour')))
+  const minute = Math.min(59, Number(value('minute')))
+  return { date: `${value('year')}-${value('month')}-${value('day')}`, minute: hour * 60 + minute }
+}
+
+/** true enquanto a partida esta no ar (do inicio ate ~2h de jogo). */
+export function isMatchLive(match: FootballMatch, now = new Date()): boolean {
+  const start = match.datetime
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(start)) return false
+  const clock = brasiliaNow(now)
+  if (clock.date !== start.slice(0, 10)) return false
+  const kickoff = Number(start.slice(11, 13)) * 60 + Number(start.slice(14, 16))
+  const elapsed = clock.minute - kickoff
+  return elapsed >= 0 && elapsed < LIVE_WINDOW_MINUTES
+}
+
 /** Busca uma rodada; o AbortController cancela ao trocar a data ou fechar. */
 export async function fetchFootballByDate(date: string, signal?: AbortSignal): Promise<FootballMatch[]> {
   const response = await fetch(sportsEventsUrl(date), {

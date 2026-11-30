@@ -51,6 +51,14 @@ html[data-theme='dark'] {
   --accent-text: #3ddcac;
   --ok: #6ee7a8;
   --danger: #ff6b6b;
+  /*
+   * AO VIVO: amarelo de transmissao. Verde e marca, vermelho e erro, o
+   * amarelo fica so para o jogo no ar - cor de legenda esportiva, nao de
+   * alerta.
+   */
+  --live: #ffd60a;
+  --live-soft: rgba(255, 214, 10, 0.14);
+  --live-border: rgba(255, 214, 10, 0.42);
   --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.55);
   --shadow-modal: 0 32px 80px rgba(0, 0, 0, 0.85);
   /* Elevacao do item em foco (D-pad). */
@@ -105,6 +113,10 @@ html[data-theme='light'] {
   --accent-text: #007256;
   --ok: #3f8f5f;
   --danger: #c0393f;
+  /* Ao vivo: no claro o amarelo escurece para manter contraste. */
+  --live: #a16207;
+  --live-soft: rgba(161, 98, 7, 0.1);
+  --live-border: rgba(161, 98, 7, 0.32);
   --shadow-card: 0 6px 18px rgba(60, 60, 67, 0.08);
   --shadow-modal: 0 24px 60px rgba(60, 60, 67, 0.18);
   /* Elevacao do item em foco (D-pad). */
@@ -2122,12 +2134,63 @@ html[data-theme='light'] .top-thumb img {
   gap: 16px;
 }
 
+/*
+ * Competicao como badge: a pillula separa o rotulo da competicao do
+ * horario e da transmissao sem introduzir cor nova - accent-text sobre
+ * uma superficie neutra.
+ */
+.match-card-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
 .match-competition {
-  max-width: 72%;
+  max-width: 100%;
+  padding: 4px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--hover-surface);
   color: var(--accent-text);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.4;
+}
+
+/* Jogo no ar: selo amarelo com ponto pulsante. */
+.match-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border: 1px solid var(--live-border);
+  border-radius: 999px;
+  background: var(--live-soft);
+  color: var(--live);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.match-live-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--live);
+  animation: match-live-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes match-live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
 }
 
 .match-time {
@@ -2142,27 +2205,26 @@ html[data-theme='light'] .top-thumb img {
 .match-teams {
   flex: 1 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* Linha 1: escudos e separador. Linha 2: nomes. */
+  grid-template-rows: auto auto;
+  /* Escudo, separador e nome centralizados na propria coluna -
+     sem isso o escudo cola na borda e o nome fica no meio. */
+  justify-items: center;
   align-items: center;
-  gap: 10px;
+  column-gap: 10px;
+  row-gap: 11px;
   padding: 22px 0 20px;
-}
-
-.match-team {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 11px;
-  min-width: 0;
-  text-align: center;
+  /* Altura do escudo: usada pelo proprio escudo. */
+  --match-crest: 68px;
 }
 
 .match-team-crest {
   position: relative;
   display: grid;
   place-items: center;
-  width: 68px;
-  height: 68px;
+  width: var(--match-crest);
+  height: var(--match-crest);
   color: var(--fg-dim);
   font-size: 20px;
   font-weight: 800;
@@ -2178,20 +2240,36 @@ html[data-theme='light'] .top-thumb img {
 }
 
 .match-team-name {
+  grid-row: 2;
   max-width: 100%;
+  min-width: 0;
   font-size: 16px;
   font-weight: 700;
   line-height: 1.25;
+  text-align: center;
   text-wrap: balance;
 }
 
+.match-team-name.home {
+  grid-column: 1;
+}
+
+.match-team-name.away {
+  grid-column: 3;
+}
+
+/*
+ * Separador entre os times: um "x" tipografico, sem disco - circulo com
+ * x dentro leva a mente para "fechar", nao para "versus". Divide a linha
+ * dos escudos, centrado entre eles por construcao da grade.
+ */
 .match-versus {
-  align-self: center;
-  margin-top: -30px;
-  color: var(--fg-faint);
-  font-size: 20px;
-  font-weight: 400;
-  text-align: center;
+  color: var(--fg-dim);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1;
+  /* Compensacao otica: o glifo nao tem descendentes e sobe no em. */
+  transform: translateY(1px);
 }
 
 .match-broadcast {
@@ -2314,6 +2392,10 @@ html[data-theme='light'] .top-thumb img {
     animation: none;
     transition: none;
   }
+
+  .match-live-dot {
+    animation: none;
+  }
 }
 
 @media (max-width: 640px) {
@@ -2332,9 +2414,8 @@ html[data-theme='light'] .top-thumb img {
     padding: 18px;
   }
 
-  .match-team-crest {
-    width: 58px;
-    height: 58px;
+  .match-teams {
+    --match-crest: 58px;
   }
 }
 

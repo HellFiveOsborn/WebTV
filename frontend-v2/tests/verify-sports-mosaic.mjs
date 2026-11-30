@@ -31,6 +31,19 @@ const today = dateISO(now)
 const tomorrowDate = new Date(now)
 tomorrowDate.setDate(now.getDate() + 1)
 const tomorrow = dateISO(tomorrowDate)
+// Relogio de Brasilia (o mesmo do datetime da API), deslocado do agora:
+// um jogo encerrado, um no ar e dois futuros - o "ao vivo" nunca depende
+// da hora real em que o teste roda.
+const clockAt = offsetMinutes => {
+  const moment = new Date(now.getTime() + offsetMinutes * 60_000)
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false,
+  }).formatToParts(moment)
+  const value = type => parts.find(part => part.type === type)?.value ?? '00'
+  const hour = String(Math.min(23, Number(value('hour')))).padStart(2, '0')
+  return `${hour}:${value('minute')}`
+}
+const liveTime = clockAt(0)
 const team = (name, color) => ({
   name,
   image: `https://img.test/${encodeURIComponent(name)}.svg?color=${color}`,
@@ -41,15 +54,15 @@ const event = (id, datetime, home, away, channels = []) => ({
   channels,
 })
 const maleEvents = [
-  event(1, `${today}T16:00:00`, ['Coritiba', '00875f'], ['Flamengo', 'c93131'], [
+  event(1, `${today}T${clockAt(-300)}`, ['Coritiba', '00875f'], ['Flamengo', 'c93131'], [
     { name: 'Premiere', hd: { number: 633 }, image: 'https://img.test/premiere.svg' },
     { name: 'Globo', hd: { number: 400 }, image: 'https://img.test/globo.svg' },
   ]),
-  event(2, `${today}T18:30:00`, ['Mirassol', 'e4c82f'], ['Santos', '333333'], [
+  event(2, `${today}T${liveTime}`, ['Mirassol', 'e4c82f'], ['Santos', '333333'], [
     { name: 'Sportv', hd: { number: 622 }, image: 'https://img.test/sportv.svg' },
   ]),
-  event(3, `${today}T19:00:00`, ['Real Madrid', '345caa'], ['Barcelona', '772f68'], []),
-  event(4, `${today}T21:30:00`, ['Bahia', '3377bb'], ['Vitória', 'aa3333'], [
+  event(3, `${today}T${clockAt(180)}`, ['Real Madrid', '345caa'], ['Barcelona', '772f68'], []),
+  event(4, `${today}T${clockAt(360)}`, ['Bahia', '3377bb'], ['Vitória', 'aa3333'], [
     { name: 'Premiere', sd: { number: 233 }, image: 'https://img.test/premiere.svg' },
   ]),
 ]
@@ -116,7 +129,45 @@ try {
   const text = await page.locator('.sports-overlay').innerText()
   check('nao exibe feminino, outros esportes nem datas antigas', !/Feminino|Basquete|Jogo Antigo|Nao Exibir/.test(text))
   check('mostra escudos e transmissoes', (await page.locator('.match-team-crest img').count()) === 8 && (await page.locator('.match-channel').count()) >= 4)
-  check('horario e competicao aparecem', text.includes('Brasileirão - Série A') && text.includes('16:00'))
+  check('horario e competicao aparecem', text.includes('Brasileirão - Série A') && text.includes(liveTime))
+  check('competicao aparece como badge', await page.locator('.match-card .match-competition').first().evaluate(el => {
+    const style = getComputedStyle(el)
+    return parseFloat(style.borderRadius) >= 9 && parseFloat(style.paddingTop) >= 3 && parseFloat(style.paddingLeft) >= 6
+  }))
+  check('so o jogo no ar leva o aviso ao vivo', (await page.locator('.match-card .match-live').count()) === 1)
+  check('aviso ao vivo diz "Partida em andamento"', (await page.locator('.match-live').first().innerText()).includes('Partida em andamento'))
+  check('aviso ao vivo e amarelo no tema escuro', await page.locator('.match-live').first().evaluate(el => getComputedStyle(el).color === 'rgb(255, 214, 10)'))
+  check('aviso ao vivo nao esconde o horario', await page.locator('.match-card').filter({ has: page.locator('.match-live') }).locator('.match-time').innerText() === liveTime)
+  check('separador entre times e um x tipografico, sem disco', await page.locator('.match-versus').first().evaluate(el => {
+    const style = getComputedStyle(el)
+    return style.backgroundColor === 'rgba(0, 0, 0, 0)' && parseFloat(style.fontSize) === 26
+  }))
+  check('separador fica no centro dos escudos', await page.evaluate(() => {
+    const versus = document.querySelector('.match-versus').getBoundingClientRect()
+    const crest = document.querySelector('.match-team-crest').getBoundingClientRect()
+    return Math.abs((versus.top + versus.height / 2) - (crest.top + crest.height / 2)) <= 2
+  }))
+  check('cada escudo fica centrado sobre o proprio nome', await page.evaluate(() => {
+    return [...document.querySelectorAll('.match-teams')].every(block => {
+      const crests = block.querySelectorAll('.match-team-crest')
+      const names = block.querySelectorAll('.match-team-name')
+      return [0, 1].every(index => {
+        const crest = crests[index].getBoundingClientRect()
+        const name = names[index].getBoundingClientRect()
+        const crestCenter = crest.left + crest.width / 2
+        const nameCenter = name.left + name.width / 2
+        return Math.abs(crestCenter - nameCenter) <= 2
+      })
+    })
+  }))
+  await page.screenshot({ path: resolve(REVIEW, 'desktop.png') })
+  // Tema claro: o amarelo escurece para manter contraste.
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'))
+  await page.waitForTimeout(350)
+  check('aviso ao vivo continua amarelo no tema claro', await page.locator('.match-live').first().evaluate(el => getComputedStyle(el).color === 'rgb(161, 98, 7)'))
+  await page.screenshot({ path: resolve(REVIEW, 'light.png') })
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
+  await page.waitForTimeout(250)
   const requestUrl = new URL(lastRequest.url())
   check('API consulta somente a data atual', ['start', 'end', 'date'].every(key => requestUrl.searchParams.get(key) === today), requestUrl.search)
   check('headers publicos da API sao enviados', lastRequest.headers()['x-consumer-system'] === 'SiteSKY' && !!lastRequest.headers()['x-api-key'])
@@ -125,7 +176,6 @@ try {
   check('foco da data nao tem contorno', await page.locator('.sports-date.active').evaluate(el => getComputedStyle(el).boxShadow === 'none'))
   check('area de rolagem permite rolar', await page.evaluate(() => getComputedStyle(document.querySelector('.sports-scroll')).overflowY === 'auto'))
   check('rodape de fonte foi removido', (await page.locator('.sports-source').count()) === 0)
-  await page.screenshot({ path: resolve(REVIEW, 'desktop.png') })
 
   const beforeUrl = page.url()
   await page.keyboard.press('Enter')
@@ -139,6 +189,7 @@ try {
   check('D-pad seleciona o dia seguinte', (await page.locator(`[data-date="${tomorrow}"]`).getAttribute('aria-pressed')) === 'true')
   check('API consulta a data futura escolhida', new URL(lastRequest.url()).searchParams.get('date') === tomorrow, lastRequest.url())
   check('jogos futuros aparecem no mosaico', (await page.locator('.match-card').count()) === 4)
+  check('data futura nao mostra jogo ao vivo', (await page.locator('.match-live').count()) === 0)
   check('foco continua na data para navegar outros dias', await page.locator(`[data-date="${tomorrow}"]`).evaluate(el => el.classList.contains('dpad-focused')))
   await page.keyboard.press('ArrowUp')
   await page.waitForTimeout(250)
