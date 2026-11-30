@@ -130,6 +130,16 @@ export interface DpadLayer {
    * de aparecer) atras de um modal ou da tela de busca.
    */
   lockScroll?: boolean
+  /**
+   * Container rolavel da camada.
+   *
+   * Quando a navegacao de formulario nao encontra item na direcao
+   * pedida (nao ha nada focado la dentro - os cards do mosaico, por
+   * exemplo, sao apenas consulta), o container rola no lugar. Sem isso
+   * a seta vertical nao faria nada e o conteudo longo ficaria
+   * inacessivel pelo controle remoto.
+   */
+  scrollContainer?: () => HTMLElement | null
 }
 
 /** Estado e acoes expostos pelo contexto de D-pad. */
@@ -352,7 +362,18 @@ export function DpadProvider({
         }
 
         const target = findFormTarget(toDpadItems(items), current, direction)
-        if (!target) return
+        if (!target) {
+          // Sem item na direcao: a area de conteudo da camada rola
+          // (o mosaico consulta os cards - eles nao sao focaveis).
+          if ((direction === 'up' || direction === 'down') && layer.scrollContainer) {
+            const box = layer.scrollContainer()
+            if (box && box.scrollHeight > box.clientHeight) {
+              const step = Math.round(box.clientHeight * 0.8) * (direction === 'down' ? 1 : -1)
+              box.scrollBy({ top: step, behavior: 'smooth' })
+            }
+          }
+          return
+        }
 
         setFocus(target.target)
         revealElement(target.target, revealOptions)

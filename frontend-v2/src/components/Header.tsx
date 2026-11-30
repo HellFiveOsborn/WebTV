@@ -1,6 +1,7 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ModalDialog } from './ModalDialog'
+import { SportsMosaic } from './SportsMosaic'
 import { VirtualKeyboard } from './VirtualKeyboard'
 import { useDpad, useDpadGroup } from './useDpad'
 import { DPAD_ITEM_ATTR } from '../lib/dpad.js'
@@ -40,6 +41,7 @@ export function Header({
   settings,
 }: HeaderProps) {
   const [searchOpen, setSearchOpen] = useState(false)
+  const [sportsOpen, setSportsOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const barRef = useRef<HTMLDivElement | null>(null)
 
@@ -152,6 +154,24 @@ export function Header({
 
           <button
             type="button"
+            className={`icon-button${sportsOpen ? ' active' : ''}`}
+            aria-label="Jogos de hoje"
+            aria-haspopup="dialog"
+            aria-expanded={sportsOpen}
+            title="Mosaico de jogos"
+            data-dpad-item
+            onClick={() => setSportsOpen(true)}
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="2" fill="currentColor" />
+              <rect x="14" y="3" width="7" height="7" rx="2" fill="currentColor" />
+              <rect x="3" y="14" width="7" height="7" rx="2" fill="currentColor" />
+              <rect x="14" y="14" width="7" height="7" rx="2" fill="currentColor" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
             className={`icon-button${settingsOpen ? ' active' : ''}`}
             aria-label="Configuracoes"
             aria-haspopup="dialog"
@@ -178,6 +198,8 @@ export function Header({
         onQueryChange={onQueryChange}
         onClose={() => setSearchOpen(false)}
       />
+
+      <SportsMosaic open={sportsOpen} onClose={() => setSportsOpen(false)} />
 
       <ModalDialog
         open={settingsOpen}

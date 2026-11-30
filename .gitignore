@@ -8,6 +8,9 @@ Thumbs.db
 # Editor
 .playwright-mcp/
 
+# Capturas da revisao de design (geradas a cada execucao)
+.impeccable/review/
+
 # Local Netlify folder
 .netlify
 
