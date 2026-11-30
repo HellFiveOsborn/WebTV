@@ -191,6 +191,7 @@ O `runProbeChannel` aceita `-Dwebtv.probe.channel=record` para escolher o canal 
 
 ## Limitacoes conhecidas
 
+- **Catálogo**: a URL da API dos canais é decisão do frontend v2 (a mesma usada pelo site no GitHub Pages e pelo app Android). O desktop **não reescreve** `https://webtv-api.netlify.app/channels` para `/v2/channels` nem grava override de API por conta propria — quando a Function v1 responde 502, o app cai no snapshot do build, exatamente como no site. Se a fonte do catalogo mudar, muda no frontend.
 - **Windows only**: o interop e COM/Win32 (JNA). O Kotlin do controller e do frontend, mas o motor exige o Edge WebView2.
 - **Cache**: o WebView2 nao expoe a limpeza de cache do WebView (`clearCache()` e no-op).
 - **Sem binding oficial**: qualquer mudanca na API do WebView2 exige conferir os indices de vtable em `WebView2Vtable.kt` (extraidos do `WebView2.h` oficial — ver `tools/dump_vtable.py`).

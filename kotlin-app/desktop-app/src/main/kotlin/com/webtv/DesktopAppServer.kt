@@ -23,22 +23,29 @@ import java.util.concurrent.Executors
  * `<script type="module">` do bundle ja tinham rodado antes de qualquer
  * marcador.
  *
- * Isso derruba o shim de catalogo (`desktop-catalog-compat.js`), que precisa
- * reescrever o `fetch` do catalogo **antes** do bundle da v2 buscar os
- * canais. Sem ele, a v2 consulta `https://webtv-api.netlify.app/channels`
- * (Function v1, que raspa `embedcanais.online` atras de Cloudflare e responde
- * **502** em producao) e cai no snapshot do build - 156 canais do
- * EmbedDeCanais, cujo CDN (`*.cdn12embed.xyz`) responde **403** para qualquer
- * cliente desta rede, deixando a tela preta.
- *
  * A API `WebEngine.loadContent(content, baseUrl)` parecia a solucao, mas
  * **nao funciona** neste motor: o load nativo e cancelado e a pagina fica em
  * `about:blank` (medido em `ProbeLoadContent`).
  *
  * ## A solucao: servir a propria pagina, patcheada
  *
- * Este servidor entrega o HTML da v2 com os shims **inline no `<head>`**,
- * antes do bundle. Isso e document-start de verdade, sem depender de timing.
+ * Este servidor entrega o HTML da v2 com o shim de imagens **inline no
+ * `<head>`**, antes do bundle. Isso e document-start de verdade, sem depender
+ * de timing.
+ *
+ * ## Catalogo: a URL e do frontend, nao do desktop
+ *
+ * O desktop **nao reescreve** a URL da API do catalogo. A fonte dos canais e
+ * uma decisao do frontend v2 (`lib/catalogSource.ts`, `API_URL` + o override
+ * do usuario em `lib/apiUrl.ts`), e o desktop tem que se comportar EXATAMENTE
+ * como o app Android e como o site no GitHub Pages: mesma URL de origem,
+ * mesmo fallback para o snapshot do build quando a API nao responde.
+ *
+ * Ja existiu aqui um shim que reescrevia `.../channels` para `.../v2/channels`
+ * e gravava o override `apiUrl` por conta propria. Ele foi removido: com ele o
+ * desktop mostrava um catalogo diferente do site (112 canais do reidoscanais
+ * contra 156 do EmbedDeCanais), e a manutencao da URL da API ficava dividida
+ * entre tres lugares. Se a fonte do catalogo mudar, muda no frontend.
  *
  *   GET /                -> HTML da v2 com os shims inline (document-start)
  *   GET /WebTV/v2/...    -> proxy reverso para o GitHub Pages
@@ -274,12 +281,8 @@ object DesktopAppServer {
      * existir, prepende no documento.
      */
     private fun injectShims(html: String): String {
-        val catalog = readAsset("/scripts/desktop-catalog-compat.js")
         val image = readAsset("/scripts/desktop-image-compat.js")
         val scripts = buildString {
-            if (catalog != null) {
-                append("\n<script>\n").append(catalog).append("\n</script>\n")
-            }
             if (image != null) {
                 append("\n<script>\n")
                 append(image.replace(IMAGE_BASE_TOKEN, LocalImageServer.baseUrl()))
