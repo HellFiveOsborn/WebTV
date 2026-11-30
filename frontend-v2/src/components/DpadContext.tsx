@@ -20,6 +20,14 @@
  *     (posicao horizontal) do foco.
  *   - **Alinhamento manda**: o alvo na direcao pedida que esta mais
  *     alinhado com o foco ganha (heuristica espacial em `lib/dpad.ts`).
+ *   - **DENTRO DE UMA CAMADA MODAL** (configuracoes, busca, fallback)
+ *     a navegacao e de FORMULARIO: cima/baixo trocam de LINHA pelo
+ *     primeiro item da linha vizinha no DOM, e esquerda/direita andam
+ *     dentro da linha. Nenhum item pode ser pulado por estar rolado
+ *     para fora do container (o retangulo dele fica "atras" do foco) ou
+ *     pela animacao de abertura do modal - ver `findFormTarget` em
+ *     `lib/dpad.ts`. Foi assim que o campo da URL da API deixou de ser
+ *     pulado no modal de configuracoes.
  *
  * **Enter/OK** ativa o item em foco (o clique nativo). **Esc/Back**
  * sobe um nivel: fecha o modal, sai da busca.
@@ -40,6 +48,8 @@ import {
   DPAD_ITEM_ATTR,
   directionFromKey,
   findDpadTarget,
+  findFormTarget,
+  isFocusableElement,
   MOVE_NONE,
   rectOf,
   revealElement,
@@ -232,10 +242,15 @@ export function DpadProvider({
       // --- CAMADA ATIVA (modal, busca) --------------------------------
       // Dentro de uma camada, o D-pad navega apenas nos itens dela:
       // as setas nunca vazam para a pagina de tras.
+      //
+      // A navegação aqui é de FORMULÁRIO (linhas), não a heurística
+      // espacial dos cards: um item não pode ser pulado por estar
+      // rolado para fora do container ou pela animação de abertura.
+      // Ver `findFormTarget` em `lib/dpad.ts`.
       if (layer?.root) {
         const items = Array.from(
           layer.root.querySelectorAll<HTMLElement>(`[${DPAD_ITEM_ATTR}]`),
-        )
+        ).filter(isFocusableElement)
         if (items.length === 0) return
 
         // O foco ainda esta na pagina de tras: entra na camada.
@@ -252,13 +267,7 @@ export function DpadProvider({
           return
         }
 
-        const target = findDpadTarget(
-          rectOf(current),
-          toDpadItems(items),
-          direction,
-          {},
-          current,
-        )
+        const target = findFormTarget(toDpadItems(items), current, direction)
         if (!target) return
 
         setFocus(target.target)

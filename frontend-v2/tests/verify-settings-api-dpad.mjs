@@ -6,6 +6,8 @@
  *   3. esquerda/direita movem o CURSOR (o foco continua no campo);
  *   4. cima/baixo movem o FOCO para fora do campo (a saida);
  *   5. Esc fecha o modal.
+ *   6. a secao de DIAGNOSTICO nao existe mais no modal;
+ *   7. NENHUM controle do modal fica vermelho (foco usa anel neutro).
  *
  * Run: $env:CDP_URL="http://127.0.0.1:9333"; node frontend-v2/tests/verify-settings-api-dpad.mjs
  */
@@ -156,6 +158,78 @@ await page.keyboard.press('Escape')
 await page.waitForTimeout(400)
 console.log(`7) Esc fecha o modal: ${(await page.locator('[role="dialog"]').count()) === 0}`)
 
+/* ------------------------------------------------------------------ *
+ * 5) Secao de diagnostico removida + modal sem vermelho
+ * ------------------------------------------------------------------ */
+
+await page.getByRole('button', { name: 'Configuracoes' }).click()
+await page.waitForSelector('[role="dialog"]', { timeout: 10000 })
+
+const sections = await page.evaluate(() =>
+  Array.from(document.querySelectorAll('.settings-section-title')).map(el =>
+    el.textContent.trim(),
+  ),
+)
+console.log(`8) secoes do modal: ${sections.join(' | ')}`)
+const noDiagnostico = !sections.some(s => s.toUpperCase().includes('DIAGNOSTICO'))
+console.log(`   secao de diagnostico removida: ${noDiagnostico}`)
+
+// Nenhum controle do modal pode usar vermelho: o foco e neutro
+// (`--focus-ring`) e o vermelho fica reservado para ERRO de verdade
+// (mensagem de erro, campo invalido).
+const redControls = await page.evaluate(() => {
+  const dialog = document.querySelector('[role="dialog"]')
+  const reddish = value => {
+    const m = String(value).match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/)
+    if (!m) return false
+    const [r, g, b] = [+m[1], +m[2], +m[3]]
+    const a = m[4] === undefined ? 1 : +m[4]
+    if (a === 0) return false
+    return r > 90 && r > g * 1.8 && r > b * 1.8
+  }
+  const found = []
+  const walk = el => {
+    const cs = getComputedStyle(el)
+    for (const prop of ['backgroundColor', 'borderTopColor', 'boxShadow', 'color']) {
+      if (reddish(cs[prop])) {
+        found.push(`${el.tagName}.${el.className} [${prop}] = ${cs[prop]}`)
+      }
+    }
+    for (const child of el.children) walk(child)
+  }
+  walk(dialog)
+  return found
+})
+console.log(`9) controles vermelhos no modal: ${redControls.length}`)
+redControls.slice(0, 5).forEach(r => console.log(`   ${r}`))
+const noRed = redControls.length === 0
+
+// O campo da URL e alcancado sem pular nenhum item (navegacao por
+// LINHAS: cima/baixo trocam de linha, e nao ha heuristica que descarte
+// um item rolado para fora do container).
+await page.keyboard.press('Escape')
+await page.waitForTimeout(300)
+await page.getByRole('button', { name: 'Configuracoes' }).click()
+await page.waitForSelector('[role="dialog"]', { timeout: 10000 })
+const chainDown = []
+for (let i = 0; i < 8; i++) {
+  const state = await focusLabel()
+  chainDown.push(`${state.tag}:${state.label}`)
+  if (state.isInput) break
+  await press('ArrowDown')
+}
+console.log(`10) cadeia descendo: ${chainDown.join(' -> ')}`)
+
+// E de volta, subindo do ultimo item.
+const chainUp = []
+for (let i = 0; i < 8; i++) {
+  const state = await focusLabel()
+  chainUp.push(`${state.tag}:${state.label}`)
+  if (state.isInput) break
+  await press('ArrowUp')
+}
+console.log(`11) cadeia subindo: ${chainUp.join(' -> ')}`)
+
 await page.close()
 await browser.close()
 
@@ -163,6 +237,15 @@ await browser.close()
  * Veredito
  * ------------------------------------------------------------------ */
 
-const ok = reached && typed !== before && stillFocused && !leftDown.isInput && backUp.isInput
+const ok =
+  reached &&
+  typed !== before &&
+  stillFocused &&
+  !leftDown.isInput &&
+  backUp.isInput &&
+  noDiagnostico &&
+  noRed &&
+  chainDown.filter(s => s.startsWith('INPUT')).length === 1 &&
+  chainUp.filter(s => s.startsWith('INPUT')).length === 1
 console.log(`\nRESULT: ${ok ? 'PASS' : 'FAIL'}`)
 process.exit(ok ? 0 : 1)

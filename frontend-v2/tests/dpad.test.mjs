@@ -55,7 +55,15 @@ async function loadModule() {
 }
 
 const mod = await loadModule()
-const { findDpadTarget, projectRect, nextInList, directionBetween, DPAD_DEFAULTS } = mod
+const {
+  findDpadTarget,
+  findFormTarget,
+  groupRows,
+  projectRect,
+  nextInList,
+  directionBetween,
+  DPAD_DEFAULTS,
+} = mod
 
 /* ------------------------------------------------------------------ *
  * Helpers de geometria
@@ -251,4 +259,119 @@ test('directionBetween: a direcao dominante entre dois retangulos', () => {
   assert.equal(directionBetween(rect(0, 0), rect(10, 300)), 'down')
   assert.equal(directionBetween(rect(0, 0), rect(10, -300)), 'up')
   assert.equal(directionBetween(rect(0, 0), rect(0, 0)), null)
+})
+
+/* ------------------------------------------------------------------ *
+ * Navegacao de formulario (camadas modais)
+ * ------------------------------------------------------------------ */
+
+/**
+ * Itens na ordem do DOM (o que o `querySelectorAll` devolve), a partir
+ * de uma lista de `[id, left, top, width, height]`.
+ */
+const form = (specs) =>
+  specs.map(([id, left, top, width, height], index) => ({
+    target: id,
+    index,
+    rect: rect(left, top, width, height),
+  }))
+
+/**
+ * O modal de configuracoes, com as medidas proximas das reais:
+ *   linha 0: X (fechar)
+ *   linha 1: switch do tema
+ *   linha 2: Atualizar | Limpar cache
+ *   linha 3: campo da URL
+ *   linha 4: Usar esta URL
+ */
+const SETTINGS = form([
+  ['fechar', 740, 164, 38, 38],
+  ['tema', 722, 251, 48, 29],
+  ['atualizar', 361, 379, 204, 44],
+  ['limpar', 575, 379, 204, 44],
+  ['url', 361, 481, 418, 46],
+  ['usar', 361, 543, 418, 43],
+])
+
+test('groupRows: separa as linhas visuais do modal', () => {
+  const rows = groupRows(SETTINGS)
+  assert.equal(rows.length, 5, 'cinco linhas: X, tema, botoes, URL, usar')
+  assert.deepEqual(
+    rows.map(r => r.map(i => i.target)),
+    [['fechar'], ['tema'], ['atualizar', 'limpar'], ['url'], ['usar']],
+  )
+})
+
+test('groupRows: itens com 1px de diferenca de topo ficam na mesma linha', () => {
+  const rows = groupRows(
+    form([
+      ['a', 0, 100, 200, 40],
+      ['b', 220, 101, 200, 40],
+      ['c', 0, 300, 200, 40],
+    ]),
+  )
+  assert.equal(rows.length, 2)
+  assert.deepEqual(rows[0].map(i => i.target), ['a', 'b'])
+})
+
+test('findFormTarget: cima/baixo trocam de LINHA pelo primeiro item do DOM', () => {
+  // O foco comeca no X (linha 0): descer vai para o primeiro item da
+  // proxima linha, nao para o "mais alinhado" - que seria o Limpar cache.
+  assert.equal(findFormTarget(SETTINGS, 'fechar', 'down').target, 'tema')
+  assert.equal(findFormTarget(SETTINGS, 'tema', 'down').target, 'atualizar')
+  assert.equal(findFormTarget(SETTINGS, 'atualizar', 'down').target, 'url')
+  assert.equal(findFormTarget(SETTINGS, 'limpar', 'down').target, 'url')
+  assert.equal(findFormTarget(SETTINGS, 'url', 'down').target, 'usar')
+})
+
+test('findFormTarget: o campo da URL e alcancado nos dois sentidos', () => {
+  // Descendo pelo formulario (o cenario do bug: o campo era pulado).
+  assert.equal(findFormTarget(SETTINGS, 'limpar', 'down').target, 'url')
+  // Subindo, de volta do "Usar esta URL".
+  assert.equal(findFormTarget(SETTINGS, 'usar', 'up').target, 'url')
+})
+
+test('findFormTarget: nenhum item e pulado quando o container rolou', () => {
+  /*
+   * O modal rolado: o campo da URL subiu e agora esta ACIMA da area
+   * visivel (top negativo). A heuristica espacial descartava o item
+   * (ele nao esta "na direcao" do foco) e o campo ficava inalcancavel -
+   * foi exatamente esse o bug.
+   *
+   * Com linhas, a posicao na tela nao entra na conta: so a ordem do
+   * DOM. O campo continua sendo o alvo.
+   *
+   * A rolagem move o container INTEIRO (420px para cima), como acontece
+   * de verdade - nao um item isolado.
+   */
+  const scroll = (items, delta) =>
+    items.map(i => ({ ...i, rect: rect(i.rect.left, i.rect.top - delta, i.rect.width, i.rect.height) }))
+
+  const scrolled = scroll(SETTINGS, 420)
+
+  // O campo da URL agora esta em 61..107: visivel, mas ACIMA do
+  // "Usar esta URL" (123..166) e do "Limpar cache" (-41..3, que ficou
+  // fora da tela por cima).
+  assert.equal(findFormTarget(scrolled, 'usar', 'up').target, 'url')
+  assert.equal(findFormTarget(scrolled, 'limpar', 'down').target, 'url')
+})
+
+test('findFormTarget: esquerda/direita andam dentro da linha', () => {
+  assert.equal(findFormTarget(SETTINGS, 'atualizar', 'right').target, 'limpar')
+  assert.equal(findFormTarget(SETTINGS, 'limpar', 'left').target, 'atualizar')
+})
+
+test('findFormTarget: nas pontas da linha o foco para (nao vaza nem volta)', () => {
+  assert.equal(findFormTarget(SETTINGS, 'atualizar', 'left'), null)
+  assert.equal(findFormTarget(SETTINGS, 'limpar', 'right'), null)
+  // Linha de item unico: nada para os lados.
+  assert.equal(findFormTarget(SETTINGS, 'url', 'left'), null)
+  assert.equal(findFormTarget(SETTINGS, 'url', 'right'), null)
+  // Primeira e ultima linha: cima/baixo param.
+  assert.equal(findFormTarget(SETTINGS, 'fechar', 'up'), null)
+  assert.equal(findFormTarget(SETTINGS, 'usar', 'down'), null)
+})
+
+test('findFormTarget: item desconhecido devolve null', () => {
+  assert.equal(findFormTarget(SETTINGS, 'nao-existe', 'down'), null)
 })

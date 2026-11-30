@@ -57,7 +57,6 @@ function AppContent() {
   const [liveError, setLiveError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
-  const [showAttempts, setShowAttempts] = useState(false)
   /** Idade do cache local em ms (null se nao veio do cache). */
   const [cacheAgeMs, setCacheAgeMs] = useState<number | null>(null)
   /** Status do cache local (idade + freshness), para o painel de config. */
@@ -377,9 +376,6 @@ function AppContent() {
             strategyLabel={state ? STRATEGY_LABEL[state.strategy] : '-'}
             theme={theme}
             onToggleTheme={handleToggleTheme}
-            attempts={attempts}
-            showAttempts={showAttempts}
-            onToggleAttempts={() => setShowAttempts(v => !v)}
             onRefresh={() => void run(true)}
             onClearCache={handleClearCache}
             buildApiUrl={API_URL}

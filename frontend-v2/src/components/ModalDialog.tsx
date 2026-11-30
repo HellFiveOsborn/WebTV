@@ -31,7 +31,10 @@ const FOCUSABLE =
  * criaria um containing block e o modal sairia da viewport.
  *
  * **D-pad**: o modal e uma CAMADA do motor. As setas navegam dentro dele
- * (sem nunca vazar para a pagina de tras) e o `Esc` fecha.
+ * (sem nunca vazar para a pagina de tras) e o `Esc` fecha. A navegacao
+ * dentro do modal e de FORMULARIO (linhas: cima/baixo trocam de linha,
+ * esquerda/direita andam dentro da linha) - ver `findFormTarget` em
+ * `lib/dpad.ts`.
  */
 export function ModalDialog({ open, title, children, onClose }: ModalDialogProps) {
   const panelRef = useRef<HTMLDivElement>(null)

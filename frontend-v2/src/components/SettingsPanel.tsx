@@ -1,4 +1,3 @@
-import { Attempt, STRATEGY_LABEL } from '../lib/catalogSource'
 import { formatAge } from '../lib/catalogCache'
 import { Theme } from '../lib/theme'
 import { DPAD_ITEM_ATTR } from '../lib/dpad.js'
@@ -15,11 +14,6 @@ interface SettingsPanelProps {
   theme: Theme
   /** Alterna o tema (claro <-> escuro). */
   onToggleTheme: () => void
-  /** Tentativas de rede da ultima carga. */
-  attempts: Attempt[]
-  /** true quando o painel mostra o log de tentativas. */
-  showAttempts: boolean
-  onToggleAttempts: () => void
   onRefresh: () => void
   onClearCache: () => void
   /** URL da API embutida no build (o padrao). */
@@ -37,6 +31,11 @@ interface SettingsPanelProps {
  *
  * Concentra o tema da interface e as acoes de cache, que antes ficavam
  * no rodape da pagina.
+ *
+ * O log das tentativas de rede (diagnostico) NAO entra aqui: ele e
+ * detalhe de suporte, nao de uso. Quando ha algo a relatar, a pagina
+ * mostra o proprio status (`liveError`), e a tela de fallback - que so
+ * aparece quando nao ha NADA para exibir - mantem os detalhes.
  */
 export function SettingsPanel({
   cacheAgeMs,
@@ -44,9 +43,6 @@ export function SettingsPanel({
   strategyLabel,
   theme,
   onToggleTheme,
-  attempts,
-  showAttempts,
-  onToggleAttempts,
   onRefresh,
   onClearCache,
   buildApiUrl,
@@ -154,34 +150,6 @@ export function SettingsPanel({
           onReset={onResetApiUrl}
         />
       </section>
-
-      {/* ---------- Diagnostico ---------- */}
-      {attempts.length > 0 && (
-        <section className="settings-section">
-          <h3 className="settings-section-title">Diagnostico</h3>
-
-          <button
-            type="button"
-            className="settings-log-toggle"
-            {...{ [DPAD_ITEM_ATTR]: true }}
-            onClick={onToggleAttempts}
-          >
-            {showAttempts ? 'Ocultar' : 'Ver'} detalhes da consulta
-          </button>
-
-          {showAttempts && (
-            <ul className="settings-attempts">
-              {attempts.map((a, i) => (
-                <li key={i} className={a.ok ? 'ok' : 'fail'}>
-                  <b>{STRATEGY_LABEL[a.strategy]}</b>{' '}
-                  {a.ok ? 'OK' : 'FALHOU: ' + a.error}
-                  <span className="url">{a.url}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
     </div>
   )
 }

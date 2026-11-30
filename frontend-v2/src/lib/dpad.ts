@@ -171,6 +171,135 @@ export function nextInList<T>(items: readonly T[], current: T, step: 1 | -1): T 
   return items[index + step] ?? null
 }
 
+/* ------------------------------------------------------------------ *
+ * Navegacao de FORMULARIO (camadas modais)
+ * ------------------------------------------------------------------ */
+
+/**
+ * Tolerancia (px) para considerar dois itens na MESMA linha visual.
+ *
+ * Linhas de um formulario (modal de configuracoes, tela de fallback)
+ * nunca encostam: ha sempre uma folga de 16px ou mais. A tolerancia
+ * existe so para absorver a diferenca de altura entre um switch de 30px
+ * e um botao de 44px que comecam alguns pixels acima/abaixo.
+ */
+export const ROW_TOLERANCE = 4
+
+/** Item do motor com a posicao no DOM (a ordem que o Tab percorre). */
+export interface DpadPlacedItem<T = unknown> extends DpadItem<T> {
+  /** Posicao no DOM (ordem de tabulacao). */
+  index: number
+}
+
+/** Linha visual: os itens que ocupam a mesma faixa vertical. */
+export type DpadRow<T = unknown> = DpadPlacedItem<T>[]
+
+/**
+ * marca cada item com a posicao no DOM.
+ *
+ * A ordem recebida PRECISA ser a do DOM (`querySelectorAll` ja devolve
+ * assim) - e ela que define o "primeiro item da linha".
+ */
+export function withDomOrder<T>(items: readonly DpadItem<T>[]): DpadPlacedItem<T>[] {
+  return items.map((item, index) => ({ ...item, index }))
+}
+
+/**
+ * Agrupa os itens em LINHAS visuais, de cima para baixo.
+ *
+ * Dois itens sao da mesma linha quando a faixa vertical deles se
+ * cruza (com a tolerancia de `ROW_TOLERANCE`). E o que separa, no
+ * modal de configuracoes, o botao "Atualizar" do "Limpar cache"
+ * (mesma linha) do campo da URL (linha de baixo).
+ */
+export function groupRows<T>(
+  items: readonly DpadPlacedItem<T>[],
+  tolerance: number = ROW_TOLERANCE,
+): DpadRow<T>[] {
+  const sorted = [...items].sort((a, b) => a.rect.top - b.rect.top || a.index - b.index)
+  const rows: DpadRow<T>[] = []
+
+  for (const item of sorted) {
+    const row = rows[rows.length - 1]
+    if (row) {
+      const bottom = row.reduce(
+        (max, r) => Math.max(max, r.rect.top + r.rect.height),
+        Number.NEGATIVE_INFINITY,
+      )
+      // Comeca antes do fim da linha (com folga): mesma linha.
+      if (item.rect.top < bottom - tolerance) {
+        row.push(item)
+        continue
+      }
+    }
+    rows.push([item])
+  }
+
+  return rows
+}
+
+/**
+ * Navegacao de FORMULARIO dentro de uma camada modal.
+ *
+ * Regra (a mesma dos apps de TV: Google TV, Android TV settings):
+ *
+ *   - **cima/baixo** trocam de LINHA. O alvo e o PRIMEIRO item da
+ *     linha vizinha na ordem do DOM - o primeiro controle que o
+ *     controle remoto encontra.
+ *   - **esquerda/direita** andam DENTRO da linha (heuristica espacial).
+ *
+ * Por que nao usar a heuristica espacial em todas as direcoes, como no
+ * resto do app? Porque um formulario nao e um grid de cards:
+ *
+ *   1. a linha pode ter itens de tamanhos muito diferentes (um switch
+ *      de 50px ao lado de um botao de 200px) e o "mais alinhado" vira
+ *      loteria;
+ *   2. um item rolado para FORA da area visivel do container tem
+ *      retangulo "atras" do foco - a heuristica o descarta e ele
+ *      fica INALCANCAVEL (foi o caso do campo da URL, que chegava a
+ *      ser pulado);
+ *   3. durante a animacao de abertura do modal (escala + translate)
+ *      as medidas ainda estao em movimento, e a heuristica escolhe um
+ *      alvo diferente do definitivo.
+ *
+ * Com linhas, o movimento vertical nao depende de medida nenhuma: e a
+ * ordem do DOM. Nenhum item pode ser pulado.
+ *
+ * @param items    itens focaveis da camada, NA ORDEM DO DOM
+ * @param current  item com o foco
+ * @param direction direcao pedida
+ */
+export function findFormTarget<T>(
+  items: readonly DpadItem<T>[],
+  current: T,
+  direction: DpadDirection,
+  tolerance: number = ROW_TOLERANCE,
+): DpadItem<T> | null {
+  const placed = withDomOrder(items)
+  const index = placed.findIndex(item => item.target === current)
+  if (index === -1) return null
+
+  const rows = groupRows(placed, tolerance)
+  const rowIndex = rows.findIndex(row => row.some(item => item.index === index))
+  if (rowIndex === -1) return null
+
+  const row = rows[rowIndex]
+  const me = row.find(item => item.index === index)!
+
+  // Horizontal: vizinho dentro da propria linha.
+  if (direction === 'left' || direction === 'right') {
+    return findDpadTarget(me.rect, row, direction, {}, me.target)
+  }
+
+  // Vertical: troca de linha. Sem linha vizinha, o foco PARA (nao da a
+  // volta - mesma regra das linhas de canais).
+  const targetRow = direction === 'down' ? rows[rowIndex + 1] : rows[rowIndex - 1]
+  if (!targetRow || targetRow.length === 0) return null
+
+  // O primeiro item da linha na ordem do DOM.
+  return targetRow.reduce((best, item) => (item.index < best.index ? item : best))
+}
+
 /**
  * Direcao dominante entre dois retangulos (usada para depurar e para
  * validar a direcao escolhida pelo usuario).

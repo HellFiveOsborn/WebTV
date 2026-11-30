@@ -58,6 +58,26 @@ html[data-theme='dark'] {
   --hover-surface-strong: rgba(255, 255, 255, 0.2);
   --skeleton-surface: #202029;
   --skeleton-line: #2b2b35;
+  /* Contorno de foco do D-pad: NEUTRO, em todos os lugares.
+   *
+   * O contorno de foco NUNCA usa o `--accent` da casa. Vermelho e a
+   * cor de ERRO (`.api-fallback-error`, campo invalido) e de marca -
+   * nao de "isto esta focado". Um anel vermelho em botoes, no switch e
+   * no modal inteiro transformava o dialogo de configuracoes numa
+   * tela de alerta: foco passou a ser lido como "algo esta errado".
+   *
+   * O anel e branco no tema escuro e escuro no claro (a cor do texto),
+   * para manter contraste nos dois temas.
+   */
+  --focus-ring: rgba(255, 255, 255, 0.62);
+  --focus-ring-soft: rgba(255, 255, 255, 0.28);
+  /* Acabamento do botao primario das camadas modais: superfície
+   * elevada em vez do vermelho da marca. */
+  --modal-action: rgba(255, 255, 255, 0.12);
+  --modal-action-hover: rgba(255, 255, 255, 0.18);
+  /* Switch ligado: neutro (o vermelho de marca e so do catalogo). */
+  --switch-on: #b4b4bd;
+  --switch-knob: #ffffff;
 }
 
 /*
@@ -105,6 +125,13 @@ html[data-theme='light'] {
   --hover-surface-strong: rgba(0, 0, 0, 0.1);
   --skeleton-surface: #e3e3e9;
   --skeleton-line: #d5d5dd;
+  /* Contorno de foco do D-pad: NEUTRO (ver o tema escuro). */
+  --focus-ring: rgba(53, 53, 58, 0.55);
+  --focus-ring-soft: rgba(53, 53, 58, 0.22);
+  --modal-action: rgba(0, 0, 0, 0.07);
+  --modal-action-hover: rgba(0, 0, 0, 0.12);
+  --switch-on: #35353a;
+  --switch-knob: #ffffff;
 }
 
 /* ------------------------------------------------------------------ *
@@ -323,20 +350,27 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
   color: var(--fg);
 }
 
-/* Ouvindo: pulso vermelho, como o botao de voz do Google/YouTube. */
+/*
+ * Ouvindo: pulso, como o botao de voz do Google/YouTube.
+ *
+ * O pulso e NEUTRO (o `--focus-ring`, a mesma cor do foco), nao
+ * vermelho de marca: o microfone "ouvindo" e uma acao em andamento, e
+ * o app reserva vermelho para ERRO. Assim ele nao parece um alerta
+ * enquanto o usuario ainda esta falando.
+ */
 .mic-button.listening {
-  background: var(--accent);
-  color: var(--accent-fg);
+  background: var(--modal-action-hover);
+  color: var(--fg);
   animation: mic-pulse 1.3s ease-in-out infinite;
 }
 
 @keyframes mic-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(229, 9, 20, 0.55);
+    box-shadow: 0 0 0 0 var(--focus-ring-soft);
   }
   50% {
-    box-shadow: 0 0 0 10px rgba(229, 9, 20, 0);
+    box-shadow: 0 0 0 10px rgba(255, 255, 255, 0);
   }
 }
 
@@ -508,10 +542,14 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
   max-width: 66px;
 }
 
+/*
+ * A tecla de microfone "ouvindo": mesma regra do botao da busca -
+ * estado de acao em NEUTRO, com o pulso. Vermelho e so de erro.
+ */
 .vkb-key--mic.listening {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-fg);
+  background: var(--modal-action-hover);
+  border-color: var(--focus-ring);
+  color: var(--fg);
   animation: mic-pulse 1.3s ease-in-out infinite;
 }
 
@@ -692,15 +730,21 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
 }
 
 /*
- * Foco visivel no modal: elevacao em vez de contorno (o anel
- * vermelho de antes nao combina com o destaque Apple do resto).
- * O `:focus-visible` mantem o comportamento do teclado do SO.
+ * Foco visivel no modal: contorno NEUTRO (`--focus-ring`) + elevacao.
+ *
+ * O anel e branco no tema escuro e escuro no claro - a mesma cor do
+ * texto. Vale para o D-pad E para o `:focus-visible` do teclado do SO,
+ * entao os dois caminhos de foco tem o mesmo aspecto.
+ *
+ * (O contorno anterior era o do navegador, azul, e brigava com o resto.)
  */
 .modal-body button:focus-visible,
 .modal-close:focus-visible {
   outline: none;
   transform: translateY(-1px);
-  box-shadow: var(--shadow-focus);
+  box-shadow:
+    0 0 0 2px var(--focus-ring),
+    var(--shadow-focus);
 }
 
 @keyframes modal-fade {
@@ -829,7 +873,7 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
 }
 
 .settings-toggle[aria-pressed='true'] {
-  background: var(--accent);
+  background: var(--switch-on);
 }
 
 .settings-toggle[aria-pressed='true']::after {
@@ -837,11 +881,15 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
 }
 
 /*
- * Foco do toggle: um HALO no botao deslizante (e nao um contorno no
+ * Foco do toggle: um anel no botao deslizante (e nao um contorno no
  * switch inteiro). E o detalhe sutil pedido - o "OK" do controle remoto
  * brilha no botao que se move.
  *
- * O switch em si NAO escala: o movimento do halo ja sinaliza o foco
+ * O anel e NEUTRO (`--focus-ring`), nos dois estados do switch. Ja foi
+ * vermelho (`--accent-soft`) quando desligado - o que parecia erro - e
+ * um halo branco de 14px quando ligado, maior que o proprio switch.
+ *
+ * O switch em si NAO escala: o anel no botao ja sinaliza o foco
  * (escalar um interruptor pareceria "estragado").
  */
 .settings-toggle.dpad-focused {
@@ -852,15 +900,14 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
 .settings-toggle.dpad-focused::after {
   box-shadow:
     0 2px 5px rgba(0, 0, 0, 0.4),
-    0 0 0 3px var(--accent-soft),
-    0 0 0 5px rgba(255, 255, 255, 0.35);
+    0 0 0 3px var(--focus-ring);
 }
 
 .settings-toggle.dpad-focused[aria-pressed='true']::after {
   box-shadow:
     0 2px 5px rgba(0, 0, 0, 0.4),
-    0 0 0 3px rgba(255, 255, 255, 0.45),
-    0 0 14px rgba(255, 255, 255, 0.4);
+    0 0 0 3px var(--focus-ring),
+    0 0 0 6px var(--focus-ring-soft);
 }
 
 /* Botoes de acao */
@@ -890,14 +937,27 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
   transform: translateY(-1px);
 }
 
+/*
+ * O botao primario das configuracoes e NEUTRO (superficie elevada), nao
+ * vermelho de marca.
+ *
+ * Vermelho e reserva de ERRO neste app (`--danger`, `--accent-soft` no
+ * campo invalido). Um "Atualizar" vermelho-solido no meio do modal e um
+ * "Usar esta URL" vermelho-solido embaixo dele faziam o dialogo inteiro
+ * parecer uma tela de alerta, e roubavam atencao da unica acao que o
+ * usuario realmente quer (trocar a URL).
+ *
+ * A acao primaria continua sendo a mais forte da linha: ela e a UNICA
+ * com fundo preenchido - as outras sao so contorno.
+ */
 .settings-actions button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-fg);
+  background: var(--modal-action);
+  border-color: var(--fg-dim);
+  color: var(--fg);
 }
 
 .settings-actions button.primary:hover {
-  background: var(--accent-hover);
+  background: var(--modal-action-hover);
 }
 
 .settings-actions button.danger:hover {
@@ -905,50 +965,13 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
   color: var(--danger);
 }
 
-/* Log de tentativas */
-.settings-log-toggle {
-  width: 100%;
-  text-align: left;
-  padding: 8px 0;
-  background: none;
-  border: 0;
-  border-top: 1px solid var(--border-soft);
-  color: var(--fg-dim);
-  font-size: 13px;
-  transition: color 0.15s ease;
-}
-
-.settings-log-toggle:hover {
-  color: var(--fg);
-}
-
-.settings-attempts {
-  list-style: none;
-  margin: 4px 0 0;
-  padding: 0;
-  max-height: 180px;
-  overflow-y: auto;
-}
-
-.settings-attempts li {
-  padding: 7px 0;
-  border-bottom: 1px solid var(--border-soft);
-  font-size: 13px;
-}
-
-.settings-attempts li.ok {
-  color: var(--ok);
-}
-
-.settings-attempts li.fail {
-  color: var(--danger);
-}
-
-.settings-attempts .url {
-  display: block;
-  color: var(--fg-faint);
-  overflow-wrap: anywhere;
-}
+/*
+ * O log das tentativas de rede saiu deste modal: diagnostico e
+ * detalhe de suporte, nao de uso. As regras dele (.settings-log-toggle,
+ * .settings-attempts) foram removidas junto com a secao. Onde ha algo
+ * a relatar, a pagina mostra o status e a tela de fallback mantem os
+ * detalhes (.api-fallback-details).
+ */
 
 /* ------------------------------------------------------------------ *
  * Tela de fallback (API fora do ar, sem cache)
@@ -1061,10 +1084,13 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
   /*
    * O foco usa uma cor NEUTRA: o `--accent` da casa e vermelho e
    * pareceria um erro (a URL estava valida).
+   *
+   * Mesmo anel do foco do D-pad (`--focus-ring`), para o mouse e o
+   * controle remoto terem o mesmo aspecto.
    */
-  border-color: var(--fg-dim);
+  border-color: var(--focus-ring);
   background: var(--bg-input-focus);
-  box-shadow: 0 0 0 3px var(--hover-surface);
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .api-fallback-input[aria-invalid='true'] {
@@ -1077,12 +1103,23 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
  * aparecer (antes, com o campo fora da navegacao, nao havia sinal alem
  * do caret piscando). O anel e NEUTRO - o `--accent` vermelho da casa
  * pareceria URL invalida (mesma razao do `:focus` acima).
+ *
+ * O anel agora e o MESMO do resto do app (`--focus-ring`), nao um halo
+ * `--hover-surface`: aquele era quase invisivel sobre o fundo escuro do
+ * modal, e o campo parecia sem foco nenhum.
  */
 .api-fallback-input.dpad-focused {
-  border-color: var(--fg-muted);
+  border-color: var(--focus-ring);
   background: var(--bg-input-focus);
-  box-shadow: 0 0 0 3px var(--hover-surface);
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
+
+/*
+ * URL INVALIDA: aqui o vermelho e correto - e erro de verdade, nao
+ * foco. Fica vermelho so enquanto o texto esta incompleto (falta o
+ * http:// ou o caminho); quando o texto volta a ser uma URL valida, o
+ * campo para de parecer erro e volta ao anel neutro de foco.
+ */
 
 .api-fallback-error {
   margin: 8px 0 0;
@@ -1136,14 +1173,20 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
   transform: translateY(-1px);
 }
 
+/*
+ * Mesma regra do primario das configuracoes: NEUTRO, nao vermelho de
+ * marca. O vermelho fica reservado para erro (`.api-fallback-error`,
+ * campo invalido) - assim "Usar esta URL" nao compete visualmente com
+ * a mensagem de erro que pode aparecer logo acima dele.
+ */
 .api-fallback-actions button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-fg);
+  background: var(--modal-action);
+  border-color: var(--fg-dim);
+  color: var(--fg);
 }
 
 .api-fallback-actions button.primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--modal-action-hover);
 }
 
 .api-fallback-actions button:disabled {
@@ -1887,12 +1930,21 @@ html[data-theme='light'] .top-thumb img {
 .modal-body button.dpad-focused,
 .modal-close.dpad-focused {
   transform: translateY(-1px) scale(1.02);
-  box-shadow: var(--shadow-focus);
+  /*
+   * O contorno de foco e NEUTRO (`--focus-ring`), por cima da elevacao.
+   * Era so a elevacao: em cima do modal escuro, a sombra preta nao
+   * marcava o foco nos botoes claros - e o unico jeito de ver onde o
+   * D-pad estava era o vermelho dos botoes primarios, que parecia erro.
+   */
+  box-shadow:
+    0 0 0 2px var(--focus-ring),
+    var(--shadow-focus);
 }
 
 /*
- * O toggle e a excecao: o destaque dele e o HALO no botao deslizante,
- * entao o switch em si nao escala nem ganha sombra.
+ * O toggle e a excecao: o destaque dele e o ANEL no botao deslizante,
+ * entao o switch em si nao escala nem ganha contorno. Ver
+ * `.settings-toggle.dpad-focused` mais acima.
  */
 .modal-body button.settings-toggle.dpad-focused {
   transform: none;
