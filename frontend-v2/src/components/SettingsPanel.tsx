@@ -106,9 +106,9 @@ export function SettingsPanel({
         </div>
       </section>
 
-      {/* ---------- Catalogo ---------- */}
+      {/* ---------- Canais ---------- */}
       <section className="settings-section">
-        <h3 className="settings-section-title">Catalogo</h3>
+        <h3 className="settings-section-title">Canais</h3>
 
         <div className="settings-row">
           <span className="settings-label">Cache local</span>

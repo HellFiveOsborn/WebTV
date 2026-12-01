@@ -241,7 +241,10 @@ try {
   responseMode = 'empty'
   await open()
   await page.waitForSelector('.sports-state')
-  check('estado vazio fala somente da data atual', (await page.locator('.sports-state').innerText()).includes('Nenhum jogo masculino hoje'))
+  // Texto enxuto de proposito: o titulo diz o que aconteceu e a linha
+  // seguinte diz o que fazer. Sem repetir "masculino" (o mosaico ja e
+  // de futebol) nem remar a mesma informacao em tres linhas.
+  check('estado vazio fala somente da data atual', (await page.locator('.sports-state').innerText()).includes('Sem jogos hoje'))
   await page.screenshot({ path: resolve(REVIEW, 'empty.png') })
   await close()
 

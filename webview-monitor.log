@@ -1,0 +1,98 @@
+--------- beginning of main
+11-01 20:58:16.543 22727 22727 D WebTV   : [WebTV] BACK: active channel=1793575801123, onGrid=false, url=https://2910.playerembcanais.com/globorj/
+11-01 20:58:16.548 22727 22727 D WebTV   : [Bridge] Player closed: Globo RJ (ID: 1793575801123)
+11-01 20:58:16.548 22727 22727 D WebTV   : [WebTV] Player closed via frontend: Globo RJ (ID: 1793575801123)
+11-01 20:58:16.548 22727 22727 D WebTV   : [Main] Close navigation already scheduled, ignoring duplicate
+11-01 20:58:17.409 22727 22727 D WebTV   : [Main] onPageFinished: url=https://hellfiveosborn.github.io/WebTV/, currentPageUrl=https://2910.playerembcanais.com/globorj/, activeChannel=null
+11-01 20:58:17.409 22727 22727 D WebTV   : [Main] Page changed: https://2910.playerembcanais.com/globorj/ -> https://hellfiveosborn.github.io/WebTV/
+11-01 20:58:17.411 22727 22727 D WebTV   : [WebTV] AppBridge script injected inline
+11-01 20:58:17.411 22727 22727 D WebTV   : [Main] injectEventListenerGuard: installed=false, url=https://hellfiveosborn.github.io/WebTV/
+11-01 20:58:17.412 22727 22727 D WebTV   : [Main] onPageFinished: url=https://hellfiveosborn.github.io/WebTV/, currentPageUrl=https://hellfiveosborn.github.io/WebTV/, activeChannel=null
+11-01 20:58:17.412 22727 22727 D WebTV   : [Main] injectEventListenerGuard: installed=false, url=https://hellfiveosborn.github.io/WebTV/
+11-01 20:58:17.419 22727 22727 D WebTV   : [Bridge] Event listeners injected and ready
+11-01 20:58:17.421 22727 22727 D WebTV   : [Main] Guard script injected: null
+11-01 20:58:17.421 22727 22727 D WebTV   : [Main] Guard script injected: null
+11-01 20:58:17.712 22727 22727 D WebTV   : [Bridge] Scripts loaded: 3 scripts received
+11-01 20:58:17.712 22727 22727 D WebTV   : [Bridge] Scripts loaded: indexed 3 scripts by channel/url/domain
+11-01 20:58:17.713 22727 22727 D WebTV   : [Bridge] App loaded: 75 channels, 8 categories
+11-01 20:58:17.713 22727 22727 D WebTV   : [Bridge] Navigated to home
+11-01 20:58:17.713 22727 22727 D WebTV   : [Inject] Cleared injected scripts cache
+11-01 20:58:17.713 22727 22727 D WebTV   : [Main] Navigated to home, reset injection state
+11-01 20:58:17.714 22727 22727 D WebTV   : [WebTV] channel:close event injected into grid
+11-01 21:00:16.886 22727 22727 D WebTV   : [Bridge] Search changed: T
+11-01 21:00:17.088 22727 22727 D WebTV   : [Bridge] Search changed: Tr
+11-01 21:00:17.547 22727 22727 D WebTV   : [Bridge] Search changed: Tri
+11-01 21:00:18.401 22727 22727 D WebTV   : [Bridge] Channel clicked: TV Tribuna (ID: 1781127805634, type: mixed)
+11-01 21:00:18.401 22727 22727 D WebTV   : [Bridge] Redirect/mixed channel detected, will inject scripts when URL loads
+11-01 21:00:18.401 22727 22727 D WebTV   : [Main] Pending script injection set for: TV Tribuna (1781127805634)
+11-01 21:00:18.401 22727 22727 D WebTV   : [Main] Widget channel data stored
+11-01 21:00:18.404 22727 22727 D WebTV   : [Bridge] Player opened: TV Tribuna - https://hellfiveosborn.github.io/WebTV/player?stream=http://newpros.cloud/live/Meli2026666/313367812/1108906.m3u8
+11-01 21:00:18.404 22727 22727 D WebTV   : [Main] Player opened for channel 1781127805634, URL: https://hellfiveosborn.github.io/WebTV/player?stream=http://newpros.cloud/live/Meli2026666/313367812/1108906.m3u8
+11-01 21:00:18.404 22727 22727 D WebTV   : [Main] No preloaded scripts available for channel: 1781127805634
+11-01 21:00:34.844 22727 22727 D WebTV   : [Bridge] Player closed: TV Tribuna (ID: 1781127805634)
+11-01 21:00:34.844 22727 22727 D WebTV   : [WebTV] Player closed via frontend: TV Tribuna (ID: 1781127805634)
+11-01 21:00:34.847 22727 22727 D WebTV   : [Bridge] Player closed: TV Tribuna (ID: 1781127805634)
+11-01 21:00:34.848 22727 22727 D WebTV   : [WebTV] Player closed via frontend: TV Tribuna (ID: 1781127805634)
+11-01 21:00:34.848 22727 22727 D WebTV   : [Main] Close navigation already scheduled, ignoring duplicate
+11-01 21:00:34.853 22727 22727 D WebTV   : [Main] onPageFinished: url=https://hellfiveosborn.github.io/WebTV/, currentPageUrl=https://hellfiveosborn.github.io/WebTV/, activeChannel=null
+11-01 21:00:34.853 22727 22727 D WebTV   : [Main] injectEventListenerGuard: installed=false, url=https://hellfiveosborn.github.io/WebTV/
+11-01 21:00:34.876 22727 22727 D WebTV   : [Bridge] Channel clicked: TV Tribuna (ID: 1781127805634, type: mixed)
+11-01 21:00:34.876 22727 22727 D WebTV   : [Bridge] Redirect/mixed channel detected, will inject scripts when URL loads
+11-01 21:00:34.876 22727 22727 D WebTV   : [Main] Pending script injection set for: TV Tribuna (1781127805634)
+11-01 21:00:34.876 22727 22727 D WebTV   : [Main] Widget channel data stored
+11-01 21:00:34.887 22727 22727 D WebTV   : [Bridge] Player closed: null (ID: null)
+11-01 21:00:34.887 22727 22727 D WebTV   : [WebTV] Player closed via frontend: null (ID: null)
+11-01 21:00:34.887 22727 22727 D WebTV   : [Main] Close navigation already scheduled, ignoring duplicate
+11-01 21:00:34.891 22727 22727 D WebTV   : [Main] onPageFinished: url=https://hellfiveosborn.github.io/WebTV/, currentPageUrl=https://hellfiveosborn.github.io/WebTV/, activeChannel=null
+11-01 21:00:34.891 22727 22727 D WebTV   : [Main] injectEventListenerGuard: installed=false, url=https://hellfiveosborn.github.io/WebTV/
+11-01 21:00:34.894 22727 22727 D WebTV   : [Main] Guard script injected: null
+11-01 21:00:34.920 22727 22727 D WebTV   : [Bridge] Player opened: TV Tribuna - https://hellfiveosborn.github.io/WebTV/player?stream=http://newpros.cloud/live/Meli2026666/313367812/1108906.m3u8
+11-01 21:00:34.920 22727 22727 D WebTV   : [Main] Player opened for channel 1781127805634, URL: https://hellfiveosborn.github.io/WebTV/player?stream=http://newpros.cloud/live/Meli2026666/313367812/1108906.m3u8
+11-01 21:00:34.920 22727 22727 D WebTV   : [Main] No preloaded scripts available for channel: 1781127805634
+11-01 21:00:34.924 22727 22727 D WebTV   : [Main] Guard script injected: null
+11-01 21:00:34.924 22727 22727 D WebTV   : [Bridge] Navigated to home
+11-01 21:00:34.924 22727 22727 D WebTV   : [Inject] Cleared injected scripts cache
+11-01 21:00:34.924 22727 22727 D WebTV   : [Main] Navigated to home, reset injection state
+11-01 21:00:34.924 22727 22727 D WebTV   : [WebTV] channel:close event injected into grid
+11-01 21:00:34.932 22727 26864 W chromium: [WARNING:net/spdy/spdy_session.cc:3185] Received HEADERS for invalid stream 9
+11-01 21:00:35.257 22727 22727 D WebTV   : [Main] onPageFinished: url=https://hellfiveosborn.github.io/WebTV/, currentPageUrl=https://hellfiveosborn.github.io/WebTV/, activeChannel=null
+11-01 21:00:35.257 22727 22727 D WebTV   : [Main] injectEventListenerGuard: installed=false, url=https://hellfiveosborn.github.io/WebTV/
+11-01 21:00:35.260 22727 22727 D WebTV   : [Main] onPageFinished: url=https://hellfiveosborn.github.io/WebTV/, currentPageUrl=https://hellfiveosborn.github.io/WebTV/, activeChannel=null
+11-01 21:00:35.260 22727 22727 D WebTV   : [Main] injectEventListenerGuard: installed=false, url=https://hellfiveosborn.github.io/WebTV/
+11-01 21:00:35.270 22727 22727 D WebTV   : [Main] Guard script injected: null
+11-01 21:00:35.270 22727 22727 D WebTV   : [Main] Guard script injected: null
+11-01 21:01:17.505 22727 22727 D WebTV   : [Bridge] Player closed: Record SP (ID: 1779744490522)
+11-01 21:01:17.505 22727 22727 D WebTV   : [WebTV] Player closed via frontend: Record SP (ID: 1779744490522)
+11-01 21:01:17.511 22727 22727 D WebTV   : [Main] onPageFinished: url=https://hellfiveosborn.github.io/WebTV/, currentPageUrl=https://hellfiveosborn.github.io/WebTV/, activeChannel=null
+11-01 21:01:17.511 22727 22727 D WebTV   : [Main] injectEventListenerGuard: installed=true, url=https://hellfiveosborn.github.io/WebTV/
+11-01 21:01:17.511 22727 22727 D WebTV   : [Main] Guard já instalado para página atual
+11-01 21:01:17.915 22727 22727 D WebTV   : [Main] onPageFinished: url=https://hellfiveosborn.github.io/WebTV/, currentPageUrl=https://hellfiveosborn.github.io/WebTV/, activeChannel=null
+11-01 21:01:17.915 22727 22727 D WebTV   : [Main] injectEventListenerGuard: installed=true, url=https://hellfiveosborn.github.io/WebTV/
+11-01 21:01:17.916 22727 22727 D WebTV   : [Main] Guard já instalado para página atual
+11-01 21:01:17.918 22727 22727 D WebTV   : [Main] onPageFinished: url=https://hellfiveosborn.github.io/WebTV/, currentPageUrl=https://hellfiveosborn.github.io/WebTV/, activeChannel=null
+11-01 21:01:17.918 22727 22727 D WebTV   : [Main] injectEventListenerGuard: installed=true, url=https://hellfiveosborn.github.io/WebTV/
+11-01 21:01:17.918 22727 22727 D WebTV   : [Main] Guard já instalado para página atual
+11-01 21:03:09.421 22727 22727 D WebTV   : [Bridge] Player closed: Record SP (ID: 1779744490522)
+11-01 21:03:09.421 22727 22727 D WebTV   : [WebTV] Player closed via frontend: Record SP (ID: 1779744490522)
+11-01 21:03:09.421 22727 22727 D WebTV   : [Main] Close navigation already scheduled, ignoring duplicate
+11-01 21:03:09.423 22727 22727 D WebTV   : [Main] onPageFinished: url=https://hellfiveosborn.github.io/WebTV/, currentPageUrl=https://hellfiveosborn.github.io/WebTV/, activeChannel=null
+11-01 21:03:09.423 22727 22727 D WebTV   : [Main] injectEventListenerGuard: installed=true, url=https://hellfiveosborn.github.io/WebTV/
+11-01 21:03:09.423 22727 22727 D WebTV   : [Main] Guard já instalado para página atual
+11-01 21:03:38.477 22727 22727 D WebTV   : [Bridge] Player closed: SBT SP (ID: 1779788157811)
+11-01 21:03:38.477 22727 22727 D WebTV   : [WebTV] Player closed via frontend: SBT SP (ID: 1779788157811)
+11-01 21:03:38.477 22727 22727 D WebTV   : [Main] Close navigation already scheduled, ignoring duplicate
+11-01 21:03:38.501 22727 22727 D WebTV   : [Main] onPageFinished: url=https://hellfiveosborn.github.io/WebTV/, currentPageUrl=https://hellfiveosborn.github.io/WebTV/, activeChannel=null
+11-01 21:03:38.501 22727 22727 D WebTV   : [Main] injectEventListenerGuard: installed=true, url=https://hellfiveosborn.github.io/WebTV/
+11-01 21:03:38.501 22727 22727 D WebTV   : [Main] Guard já instalado para página atual
+11-01 21:03:38.509 22727 26731 E chromium: [ERROR:gpu/command_buffer/service/shared_image/shared_image_manager.cc:260] SharedImageManager::ProduceSkia: Trying to Produce a Skia representation from a non-existent mailbox.
+11-01 21:03:38.542 22727 26864 W chromium: [WARNING:net/spdy/spdy_session.cc:3185] Received HEADERS for invalid stream 25
+11-01 21:09:08.273 22727 22727 D WebTV   : [Bridge] Player closed: Band SP (ID: 1779788237577)
+11-01 21:09:08.273 22727 22727 D WebTV   : [WebTV] Player closed via frontend: Band SP (ID: 1779788237577)
+11-01 21:09:08.273 22727 22727 D WebTV   : [Main] Close navigation already scheduled, ignoring duplicate
+11-01 21:09:08.274 22727 22727 D WebTV   : [Main] onPageFinished: url=https://hellfiveosborn.github.io/WebTV/, currentPageUrl=https://hellfiveosborn.github.io/WebTV/, activeChannel=null
+11-01 21:09:08.274 22727 22727 D WebTV   : [Main] injectEventListenerGuard: installed=true, url=https://hellfiveosborn.github.io/WebTV/
+11-01 21:09:08.274 22727 22727 D WebTV   : [Main] Guard já instalado para página atual
+11-01 21:09:08.374 22727 30007 W chromium: [WARNING:services/audio/sync_reader.cc:154] ASR: No room in socket buffer.: Broken pipe (32)
+11-01 21:09:14.246 22727 22727 D WebTV   : [Main] onPageFinished: url=https://hellfiveosborn.github.io/WebTV/, currentPageUrl=https://hellfiveosborn.github.io/WebTV/, activeChannel=null
+11-01 21:09:14.246 22727 22727 D WebTV   : [Main] injectEventListenerGuard: installed=true, url=https://hellfiveosborn.github.io/WebTV/
+11-01 21:09:14.246 22727 22727 D WebTV   : [Main] Guard já instalado para página atual

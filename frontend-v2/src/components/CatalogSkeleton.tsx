@@ -23,7 +23,7 @@ function SkeletonCard() {
 export function CatalogSkeleton() {
   return (
     <div className="catalog-skeleton" role="status" aria-live="polite">
-      <span className="sr-only">Carregando catalogo...</span>
+      <span className="sr-only">Carregando canais...</span>
 
       <div className="catalog-skeleton-visual" aria-hidden="true">
         <section className="top-section">

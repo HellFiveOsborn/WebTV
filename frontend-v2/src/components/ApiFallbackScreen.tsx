@@ -103,7 +103,7 @@ export function ApiFallbackScreen({
         <h1 className="api-fallback-title">Nao foi possivel carregar os canais</h1>
 
         <p className="api-fallback-text">
-          A API do catalogo esta fora do ar e nao ha cache local com os dados.
+          A API de canais esta fora do ar e nao ha copia local dos dados.
           Voce pode apontar para outra API aqui - a mudanca vale imediatamente,
           sem precisar publicar nada.
         </p>

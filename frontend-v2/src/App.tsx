@@ -23,6 +23,7 @@ import { Row } from './components/Row'
 import { ChannelCard } from './components/ChannelCard'
 import { SettingsPanel } from './components/SettingsPanel'
 import { ApiFallbackScreen } from './components/ApiFallbackScreen'
+import { StatusToast } from './components/StatusToast'
 import { CatalogSkeleton } from './components/CatalogSkeleton'
 import { Footer } from './components/Footer'
 import { DpadProvider } from './components/DpadContext'
@@ -153,10 +154,10 @@ function AppContent() {
         setCacheAgeMs(null)
       } else if (initial.result) {
         // Rede falhou: mantem o que ja esta em tela (cache/snapshot) e avisa.
-        setLiveError('Nao foi possivel atualizar o catalogo online.')
+        setLiveError('Nao foi possivel atualizar os canais online.')
       } else {
         // Nada em tela: a tela de fallback assume (ela tem a troca de URL).
-        setLiveError('Nao foi possivel consultar o catalogo online.')
+        setLiveError('Nao foi possivel consultar os canais online.')
       }
     } finally {
       // `loading` SEMPRE volta a false: e o que libera a tela de fallback
@@ -403,9 +404,18 @@ function AppContent() {
       <main className="content" aria-busy={loading && !state}>
         {loading && !state && <CatalogSkeleton />}
 
-        {livePending && state && <p className="status">Atualizando catalogo...</p>}
+        {livePending && state && <StatusToast kind="loading" message="Atualizando canais..." />}
 
-        {liveError && <p className="status error">{liveError}</p>}
+        {liveError && (
+          <StatusToast
+            /* A chave reinicia o timer quando a mensagem muda. */
+            key={liveError}
+            kind="error"
+            message={liveError}
+            durationMs={6000}
+            onDismiss={() => setLiveError(null)}
+          />
+        )}
 
         {!loading && !state && <p className="status error">Nao foi possivel carregar os canais.</p>}
 
@@ -415,7 +425,7 @@ function AppContent() {
             <TopRow
               title="Top 10"
               subtitle={
-                Object.keys(usage).length > 0 ? 'seu ranking' : 'destaques do catalogo'
+                Object.keys(usage).length > 0 ? 'seus canais mais vistos' : 'canais em destaque'
               }
               channels={featured}
               onOpen={openChannel}

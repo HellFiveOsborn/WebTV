@@ -68,7 +68,7 @@ export function ApiUrlField({
   busy = false,
   onSave,
   onReset,
-  label = 'URL da API do catalogo',
+  label = 'URL da API de canais',
   showReset,
   extraActions,
   showKeyboard = false,

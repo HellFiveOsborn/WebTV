@@ -110,6 +110,23 @@ export function Header({
             data-dpad-item
             onClick={() => onSelectCategory(ALL)}
           >
+            {/* Casa: o destino "voltar ao inicio", reconhecivel sem ler. */}
+            <svg
+              className="nav-link-icon"
+              viewBox="0 0 24 24"
+              width="17"
+              height="17"
+              aria-hidden="true"
+            >
+              <path
+                d="M4 10.6 12 4l8 6.6V19a1.4 1.4 0 0 1-1.4 1.4h-3.2v-5.2H8.6v5.2H5.4A1.4 1.4 0 0 1 4 19z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
             Inicio
           </button>
           {categories.map(cat => (

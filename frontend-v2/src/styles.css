@@ -77,6 +77,8 @@ html[data-theme='dark'] {
   --modal-overlay: rgba(0, 0, 0, 0.72);
   --rank-stroke: rgba(255, 255, 255, 0.22);
   --rank-stroke-soft: rgba(255, 255, 255, 0.3);
+  /* Traco do "1" gigante do hero (ver `.top-rank`). */
+  --rank-stroke-hero: rgba(255, 255, 255, 0.3);
   --thumb-fallback-fg: #4a4a56;
   --hover-surface: rgba(255, 255, 255, 0.08);
   --hover-surface-strong: rgba(255, 255, 255, 0.2);
@@ -135,6 +137,8 @@ html[data-theme='light'] {
   --modal-overlay: rgba(60, 60, 67, 0.28);
   --rank-stroke: rgba(53, 53, 58, 0.13);
   --rank-stroke-soft: rgba(53, 53, 58, 0.18);
+  /* No claro o hero tambem precisa de presenca, sem virar chumbo. */
+  --rank-stroke-hero: rgba(53, 53, 58, 0.17);
   --thumb-fallback-fg: #c4c4cc;
   --hover-surface: rgba(0, 0, 0, 0.045);
   --hover-surface-strong: rgba(0, 0, 0, 0.1);
@@ -214,6 +218,34 @@ a {
   user-drag: none;
 }
 
+/*
+ * SEM CONTORNO NATIVO de foco - nem contorno, nem sombra.
+ *
+ * Clicar num botao (ou num card, que e um `<a>`) deixava o anel do
+ * sistema em volta do elemento focado: retangular, na cor de destaque
+ * do Windows, sem nenhuma conversa com o desenho redondo da
+ * interface. Ele aparecia atE no "Inicio", logo depois de um clique.
+ *
+ * A primeira rodada tirou o `outline`, mas deixou um HALO (`box-shadow`
+ * de 2px + 4px em `--focus-halo`) no `:focus-visible` - e os links da
+ * barra (`<a href>`) recebem `:focus-visible` atE quando o foco vem do
+ * CLIQUE do mouse, no Chrome. Resultado: o mesmo anel aparecia em volta
+ * do "Esportes" ao navegar com o mouse.
+ *
+ * Regra atual: NENHUM desenho de foco vindo do navegador. O unico
+ * indicador de foco do app e o do motor do controle remoto - a classe
+ * `.dpad-focused` (elevacao, vizinhos esmaecidos), mais adiante neste
+ * arquivo. Quem navega pelo Tab do teclado, na TV, nao tem marca.
+ */
+a:focus,
+button:focus,
+[tabindex]:focus,
+a:focus-visible,
+button:focus-visible,
+[tabindex]:focus-visible {
+  outline: none;
+}
+
 .app {
   min-height: 100vh;
   background:
@@ -255,6 +287,9 @@ a {
 }
 
 .nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   background: none;
   border: 0;
   padding: 6px 13px;
@@ -265,6 +300,14 @@ a {
   transition:
     background 0.15s ease,
     color 0.15s ease;
+}
+
+/*
+ * Ícone do "Inicio": acompanha a cor do link (mudo em repouso, vivo
+ * no ativo) e não encolhe com o texto.
+ */
+.nav-link-icon {
+  flex: 0 0 auto;
 }
 
 .nav-link:hover {
@@ -674,6 +717,114 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
 
 .status.error {
   color: var(--danger);
+}
+
+/* ------------------------------------------------------------------ *
+ * Aviso de status (toast)
+ * ------------------------------------------------------------------ */
+
+/*
+ * Pílula de aviso, no canto inferior esquerdo.
+ *
+ * Fixa e flutuante: não ocupa lugar no layout (não empurra o Top 10
+ * para baixo como o `<p class="status">` fazia) e não some enquanto
+ * o usuário não a perceber - some sozinha depois de comunicar
+ * (ver `components/StatusToast.tsx`).
+ *
+ * `z-index` 55: acima da barra superior (50), abaixo da busca, do
+ * mosaico (60) e dos modais (200).
+ */
+.status-toast {
+  position: fixed;
+  left: var(--gutter);
+  bottom: 26px;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(540px, calc(100vw - 2 * var(--gutter)));
+  padding: 11px 20px 11px 16px;
+  border: 1px solid var(--modal-border);
+  /*
+   * `--toast-bg` é a mesma cor do fundo da pílula: o ChannelIcon usa
+   * para "recortar" o centro do anel do spinner.
+   */
+  --toast-bg: #1a1a22;
+  border-radius: 999px;
+  background: var(--toast-bg);
+  box-shadow: var(--shadow-card);
+  color: var(--fg);
+  font-size: 14.5px;
+  line-height: 1.4;
+  /* Aviso não se clica e não é alvo do D-pad. */
+  pointer-events: none;
+  animation: status-toast-enter 0.22s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+html[data-theme='light'] .status-toast {
+  --toast-bg: #ffffff;
+  border-color: var(--border);
+}
+
+/*
+ * O ícone lidera a leitura: cor do estado, não do texto.
+ *
+ * NEUTRO nos dois estados, e é de propósito. O anel de carregando já
+ * foi na cor de marca (`--accent-text`) - um anel VERDE girando. Verde
+ * é a cor da MARCA (ver `--accent`), não de estado: na interface ele
+ * lê como decoração, e decoração não comunica nada. Aqui ele é só o
+ * giro que diz "em curso", na mesma cor do ícone de erro.
+ */
+.status-toast-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  color: var(--fg-muted);
+}
+
+.status-toast-text {
+  min-width: 0;
+}
+
+.status-toast-spinner {
+  animation: status-toast-spin 0.9s linear infinite;
+}
+
+@keyframes status-toast-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes status-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/*
+ * Movimento reduzido: a entrada não desliza. O spinner CONTINUA - sem
+ * ele o aviso de carregamento não tem informação nenhum, e o giro é
+ * lento e pequeno, não é decoração.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .status-toast {
+    animation: none;
+  }
+}
+
+/* Telefone: a pílula acompanha a gutter e encolhe o texto. */
+@media (max-width: 640px) {
+  .status-toast {
+    left: 12px;
+    right: 12px;
+    max-width: none;
+    bottom: 18px;
+    font-size: 13.5px;
+  }
 }
 
 .section-head {
@@ -1291,6 +1442,19 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
   margin: 18px 0 8px;
 }
 
+/*
+ * O titulo do hero fala mais alto que o das outras linhas.
+ *
+ * Antes ele herdava os 21px do `.row-title` - MENOS que o nome do
+ * canal em destaque (28px). A hierarquia estava de cabeca para baixo:
+ * quem chega na tela via o nome do canal antes de saber que esta
+ * olhando o "Top 10". Agora: secao (26px) > canal (24px) > linhas (21px).
+ */
+.top-section .row-title {
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+
 .top-body {
   position: relative;
   display: flex;
@@ -1312,7 +1476,13 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
   line-height: 0.78;
   font-weight: 800;
   color: transparent;
-  -webkit-text-stroke: 4px var(--rank-stroke);
+  /*
+   * Traco um pouco mais firme que o dos ranks 2..10: o "1" e a maior
+   * forma da tela e, a 22%, desaparecia no fundo escuro - o hero perdia
+   * a assinatura visual. Continua decorativo (`aria-hidden`) e sem
+   * concorrer com o card, que fica NA FRENTE.
+   */
+  -webkit-text-stroke: 4px var(--rank-stroke-hero);
   pointer-events: none;
 }
 
@@ -1358,9 +1528,9 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
 
 .top-title {
   margin: 0;
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 800;
-  letter-spacing: -0.4px;
+  letter-spacing: -0.03em;
 }
 
 .top-meta {
@@ -1400,9 +1570,24 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
   gap: 14px;
   list-style: none;
   margin: 0;
-  padding: 0 0 6px;
+  /*
+   * O padding vertical reserva espaco para o card focado: ele cresce
+   * (escala 1.08) e a sombra de foco passa da borda - sem esse espaco o
+   * `overflow` cortaria o card crescido pela metade. O `margin` negativo
+   * compensa, entao a altura externa da linha nao muda (mesma solucao do
+   * `.row-track`).
+   */
+  padding: 14px 0;
+  margin-block: -14px;
   overflow-x: auto;
   scrollbar-width: none;
+  /*
+   * Snap: o card revelado pelo D-pad pousa na borda da faixa, em vez de
+   * parar no meio do caminho. `proximity` (e nao `mandatory`) para a
+   * rolagem por mouse continuar livre. Sem `scroll-padding`: a faixa
+   * ja comeca depois da gutter, inseto aqui seria gutter duplicada.
+   */
+  scroll-snap-type: x proximity;
 }
 
 .top-list::-webkit-scrollbar {
@@ -1415,6 +1600,7 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
   display: flex;
   align-items: center;
   gap: 2px;
+  scroll-snap-align: start;
 }
 
 /* Numero do rank ao lado do card (estilo da referencia). */
@@ -2462,8 +2648,10 @@ html[data-theme='light'] .top-thumb img {
     font-size: 200px;
   }
 
+  /* Um pouco mais estreito para a faixa de ranks 2..10 nao sobrar
+     com menos de um card de largura. */
   .top-feature {
-    width: min(420px, 60vw);
+    width: min(380px, 46vw);
     margin-left: 66px;
   }
 
@@ -2489,14 +2677,38 @@ html[data-theme='light'] .top-thumb img {
   }
 
   .top-rank {
-    font-size: 140px;
+    display: none;
   }
 
   .top-title {
-    font-size: 26px;
+    font-size: 22px;
   }
 
   .grid {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+
+  /*
+   * Telefone: o hero EMPILHA. Card grande na primeira linha, ranks
+   * 2..10 na segunda, cada um com a largura que precisa.
+   *
+   * Antes a faixa de ranks 2..10 disputava a linha com o card grande e
+   * sobrava com ~120px - meio card cortado no meio. O "1" gigante sai:
+   * com o card em largura cheia ele ficaria 100% escondido atras, e ele
+   * e decorativo (`aria-hidden`) - a posicao do card ja diz o rank.
+   */
+  .top-body {
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .top-feature {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .top-list {
+    flex-basis: 100%;
+    width: 100%;
   }
 }

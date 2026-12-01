@@ -340,9 +340,8 @@ export function SportsMosaic({ open, onClose }: SportsMosaicProps) {
                 fill="currentColor"
               />
             </svg>
-            <h3>{selectedDate === today ? 'Nenhum jogo masculino hoje' : 'Nenhum jogo masculino nesta data'}</h3>
-            <p>Não há partidas de futebol masculino na programação desta data.</p>
-            <span>Consulte os próximos dias na faixa acima.</span>
+            <h3>{selectedDate === today ? 'Sem jogos hoje' : 'Sem jogos nesta data'}</h3>
+            <span>Confira os próximos dias na faixa acima.</span>
           </div>
         )}
 

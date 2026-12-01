@@ -1,0 +1,1464 @@
+{
+  "channels": [
+    {
+      "title": "Globo SP",
+      "logoUrl": "https://embedcanaisdetv.com/images/globo.webp",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=globosp",
+          "type": "redirect"
+        },
+        {
+          "url": "https://rdcanais.com/globosp",
+          "type": "redirect"
+        },
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://cdn-3.nxplay.com.br/GLOBO_SP_TK/index.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://s2.micineovs.com/GLOBO/index.m3u8?token=16FOTt9Ae2m8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://gerenciar.vivatele.com/live/viva_padrao/viva2384/1.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://logsplay.b-cdn.net/live/plus_kr5ao3vv/bZihe1JJq0fL/18026.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=http://newpros.cloud/live/Meli2026666/313367812/2350264.m3u8",
+          "type": "iframe"
+        }
+      ],
+      "categoryIds": [
+        "1779525104846"
+      ],
+      "active": true,
+      "id": "1779525189328"
+    },
+    {
+      "title": "Globo RJ",
+      "logoUrl": "https://embedcanaisdetv.com/images/globo.webp",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=globorj",
+          "type": "redirect"
+        },
+        {
+          "url": "https://rdcanais.com/globorj",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779525104846"
+      ],
+      "active": true,
+      "id": "1793575801123"
+    },
+    {
+      "title": "TV Tribuna",
+      "logoUrl": "https://upload.wikimedia.org/wikipedia/pt/b/b8/Logotipo_da_TV_Tribuna_%28Santos%29.png",
+      "alternativeUrls": [
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=http://newpros.cloud/live/Meli2026666/313367812/1108906.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://logsplay.b-cdn.net/live/plus_kr5ao3vv/bZihe1JJq0fL/18203.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://globoplay.globo.com/tv-globo/ao-vivo/6120663/",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779525104846"
+      ],
+      "active": true,
+      "id": "1781127805634"
+    },
+    {
+      "title": "Record SP",
+      "logoUrl": "https://embedcanaisdetv.com/images/record.png",
+      "alternativeUrls": [
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://cdn.jmvstream.com/w/LVW-10842/LVW10842_513N26MDBL/chunklist.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://logsplay.b-cdn.net/live/plus_kr5ao3vv/bZihe1JJq0fL/27058.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://gerenciar.vivatele.com/live/viva_padrao/viva2384/13.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://video07.logicahost.com.br/portaldatropical/portaldatropical/playlist.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=recordsp",
+          "type": "redirect"
+        },
+        {
+          "url": "https://sinalpublicoetv.vercel.app/?id=recordsp",
+          "type": "redirect"
+        },
+        {
+          "url": "https://rdcanais.com/recordsp",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779525104846"
+      ],
+      "active": true,
+      "id": "1779744490522"
+    },
+    {
+      "title": "SBT SP",
+      "logoUrl": "https://embedcanaisdetv.com/images/sbtsp.png",
+      "alternativeUrls": [
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://aovivo.maissbt.com/channel_720.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://cdn.jmvstream.com/w/LVW-10801/LVW10801_Xvg4R0u57n/playlist.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://cdn.live.br1.jmvstream.com/w/LVW-9359/LVW9359_XSyReL0QVf/chunklist.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=sbtsp",
+          "type": "redirect"
+        },
+        {
+          "url": "https://rdcanais.com/sbt",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779525104846"
+      ],
+      "active": true,
+      "id": "1779788157811"
+    },
+    {
+      "title": "Band SP",
+      "logoUrl": "https://embedcanaisdetv.com/images/bandsp.png",
+      "alternativeUrls": [
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://cdn-3.nxplay.com.br/BAND_HD_PFZ_NX/index.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://gerenciar.vivatele.com/live/viva_padrao/viva2384/3.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://5b7f3c45ab7c2.streamlock.net/arapuan/ngrp:arapuan_all/chunklist.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://logsplay.b-cdn.net/live/plus_kr5ao3vv/bZihe1JJq0fL/28023.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=http://newpros.cloud/live/Meli2026666/313367812/337370.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=bandsp",
+          "type": "redirect"
+        },
+        {
+          "url": "https://rdcanais.com/band",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779525104846"
+      ],
+      "active": true,
+      "id": "1779788237577"
+    },
+    {
+      "title": "ISTV",
+      "logoUrl": "https://upload.wikimedia.org/wikipedia/pt/b/b5/Logotipo_da_ISTV.png",
+      "alternativeUrls": [
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://video10.logicahost.com.br/redeistv/redeistv/playlist.m3u8",
+          "type": "iframe"
+        }
+      ],
+      "categoryIds": [
+        "1779525104846"
+      ],
+      "active": true,
+      "id": "1781505066695"
+    },
+    {
+      "title": "Premiere 8",
+      "logoUrl": "https://embedcanaisdetv.com/images/premiere.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=premiere8",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779791685935"
+    },
+    {
+      "title": "Premiere 7",
+      "logoUrl": "https://embedcanaisdetv.com/images/premiere.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=premiere7",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779791662505"
+    },
+    {
+      "title": "Premiere 6",
+      "logoUrl": "https://embedcanaisdetv.com/images/premiere.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=premiere6",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779791652731"
+    },
+    {
+      "title": "Premiere 5",
+      "logoUrl": "https://embedcanaisdetv.com/images/premiere.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=premiere5",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779791641196"
+    },
+    {
+      "title": "Premiere 4",
+      "logoUrl": "https://embedcanaisdetv.com/images/premiere.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=premiere4",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779791631956"
+    },
+    {
+      "title": "Premiere 3",
+      "logoUrl": "https://embedcanaisdetv.com/images/premiere.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=premiere3",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779791617535"
+    },
+    {
+      "title": "Premiere 2",
+      "logoUrl": "https://embedcanaisdetv.com/images/premiere.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=premiere2",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779791575878"
+    },
+    {
+      "title": "Premiere Clubes",
+      "logoUrl": "https://embedcanaisdetv.com/images/premiere.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=premiereclubes",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779791536657"
+    },
+    {
+      "title": "SporTV",
+      "logoUrl": "https://embedcanaisdetv.com/images/sportv.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=sportv",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779792987293"
+    },
+    {
+      "title": "SporTV 2",
+      "logoUrl": "https://embedcanaisdetv.com/images/sportv.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=sportv2",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779793015173"
+    },
+    {
+      "title": "SporTV 3",
+      "logoUrl": "https://embedcanaisdetv.com/images/sportv.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=sportv3",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779793025784"
+    },
+    {
+      "title": "Paramount+",
+      "logoUrl": "https://embedcanaisdetv.com/images/paramountplus.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=paramountplus",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779792120900"
+    },
+    {
+      "title": "Paramount+ 2",
+      "logoUrl": "https://embedcanaisdetv.com/images/paramountplus.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=paramountplus02",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779792305234"
+    },
+    {
+      "title": "Amazon Prime",
+      "logoUrl": "https://embedcanaisdetv.com/images/amazonprimevideo.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=amazonprimevideo",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779792399187"
+    },
+    {
+      "title": "Amazon Prime 2",
+      "logoUrl": "https://embedcanaisdetv.com/images/amazonprimevideo.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=amazonprimevideo02",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779792437376"
+    },
+    {
+      "title": "Amazon Prime 3",
+      "logoUrl": "https://embedcanaisdetv.com/images/amazonprimevideo.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=amazonprimevideo03",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779792449020"
+    },
+    {
+      "title": "Amazon Prime 4",
+      "logoUrl": "https://embedcanaisdetv.com/images/amazonprimevideo.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=amazonprimevideo04",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779792460208"
+    },
+    {
+      "title": "Amazon Prime 5",
+      "logoUrl": "https://embedcanaisdetv.com/images/amazonprimevideo.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=amazonprimevideo05",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779792471035"
+    },
+    {
+      "title": "ESPN",
+      "logoUrl": "https://embedcanaisdetv.com/images/espn.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=espn",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779792539269"
+    },
+    {
+      "title": "ESPN 2",
+      "logoUrl": "https://embedcanaisdetv.com/images/espn.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=espn2",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779792567878"
+    },
+    {
+      "title": "ESPN 3",
+      "logoUrl": "https://embedcanaisdetv.com/images/espn.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=espn3",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779792705486"
+    },
+    {
+      "title": "ESPN 4",
+      "logoUrl": "https://embedcanaisdetv.com/images/espn.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=espn4",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779792731899"
+    },
+    {
+      "title": "ESPN 5",
+      "logoUrl": "https://embedcanaisdetv.com/images/espn.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=espn5",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779792783378"
+    },
+    {
+      "title": "ESPN 6",
+      "logoUrl": "https://embedcanaisdetv.com/images/espn.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=espn6",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779792794432"
+    },
+    {
+      "title": "CAZE TV",
+      "logoUrl": "https://logospng.org/download/cazetv/caze-tv-1024.png",
+      "alternativeUrls": [
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://amg01391-amg01391c10-tcl-br-9630.playouts.now.amagi.tv/playlist.m3u8",
+          "type": "iframe"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1781499575893"
+    },
+    {
+      "title": "GE TV",
+      "logoUrl": "https://i.ibb.co/WGXHDnF/logo-ge-fast.png",
+      "alternativeUrls": [
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://amg00716-globo-amg00716c1-tcl-br-9495.playouts.now.amagi.tv/playlist.m3u8",
+          "type": "iframe"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1781234340744"
+    },
+    {
+      "title": "DAZN",
+      "logoUrl": "https://embedcanaisdetv.com/images/dazn.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=dazn",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779791490943"
+      ],
+      "active": true,
+      "id": "1779792900363"
+    },
+    {
+      "title": "History",
+      "logoUrl": "https://embedcanaisdetv.com/images/history.png",
+      "alternativeUrls": [
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://cdn-3.nxplay.com.br/HISTORY_TK/index.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=history",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779834373797"
+      ],
+      "active": true,
+      "id": "1779834551709"
+    },
+    {
+      "title": "History 2",
+      "logoUrl": "https://embedcanaisdetv.com/images/history2.png",
+      "alternativeUrls": [
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://cdn-3.nxplay.com.br/HISTORY_2_TK/index.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=history2",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779834373797"
+      ],
+      "active": true,
+      "id": "1779834577918"
+    },
+    {
+      "title": "Animal Planet",
+      "logoUrl": "https://embedcanaisdetv.com/images/animalplanet.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=animalplanet",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779834373797"
+      ],
+      "active": true,
+      "id": "1781504666377"
+    },
+    {
+      "title": "Discovery Channel",
+      "logoUrl": "https://embedcanaisdetv.com/images/discoverychannel.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=discoverychannel",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779834373797"
+      ],
+      "active": true,
+      "id": "1781504708843"
+    },
+    {
+      "title": "Cartoon Network",
+      "logoUrl": "https://embedcanaisdetv.com/images/cartoonnetwork.png",
+      "alternativeUrls": [
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://cdn-3.nxplay.com.br/CARTOON_NETWORK_TK/index.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=cartoonnetwork",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779834626138"
+      ],
+      "active": true,
+      "id": "1779834673143"
+    },
+    {
+      "title": "Cartoonito",
+      "logoUrl": "https://embedcanaisdetv.com/images/cartoonito.png",
+      "alternativeUrls": [
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://cdn-3.nxplay.com.br/CARTOONITO_TK/index.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=cartoonito",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779834626138"
+      ],
+      "active": true,
+      "id": "1779835103863"
+    },
+    {
+      "title": "Tooncast",
+      "logoUrl": "https://embedcanaisdetv.com/images/tooncast.png",
+      "alternativeUrls": [
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://cdn-3.nxplay.com.br/TOONCAST_TK/index.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=tooncast",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779834626138"
+      ],
+      "active": true,
+      "id": "1779835145011"
+    },
+    {
+      "title": "Discovery Kids",
+      "logoUrl": "https://embedcanaisdetv.com/images/discoverykids.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=discoverykids",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779834626138"
+      ],
+      "active": true,
+      "id": "1781504803135"
+    },
+    {
+      "title": "Gloobinho",
+      "logoUrl": "https://embedcanaisdetv.com/images/gloobinho.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=gloobinho",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1779834626138"
+      ],
+      "active": true,
+      "id": "1781504887615"
+    },
+    {
+      "title": "A&E",
+      "logoUrl": "https://embedcanaisdetv.com/images/aee.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=aee",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781503568230"
+    },
+    {
+      "title": "AMC",
+      "logoUrl": "https://embedcanaisdetv.com/images/amc.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=amc",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781503600381"
+    },
+    {
+      "title": "AXN",
+      "logoUrl": "https://embedcanaisdetv.com/images/axn.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=axn",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781503636007"
+    },
+    {
+      "title": "Cinemax",
+      "logoUrl": "https://embedcanaisdetv.com/images/cinemax.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=cinemax",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781503672483"
+    },
+    {
+      "title": "Megapix",
+      "logoUrl": "https://1.embedcanaisdetv.com/images/megapix.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=megapix",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781504011269"
+    },
+    {
+      "title": "Space",
+      "logoUrl": "https://embedcanaisdetv.com/images/space.png",
+      "alternativeUrls": [
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://cdn-3.nxplay.com.br/SPACE_TK/index.m3u8",
+          "type": "iframe"
+        },
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=space",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781504176948"
+    },
+    {
+      "title": "HBO",
+      "logoUrl": "https://embedcanaisdetv.com/images/hbo.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=hbo",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781503724990"
+    },
+    {
+      "title": "HBO 2",
+      "logoUrl": "https://embedcanaisdetv.com/images/hbo2.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=hbo2",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781503824512"
+    },
+    {
+      "title": "HBO Family",
+      "logoUrl": "https://embedcanaisdetv.com/images/hbofamily.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=hbofamily",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781503851419"
+    },
+    {
+      "title": "HBO Mundi",
+      "logoUrl": "https://embedcanaisdetv.com/images/hbomundi.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=hbomundi",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781503883007"
+    },
+    {
+      "title": "HBO Plus",
+      "logoUrl": "https://embedcanaisdetv.com/images/hboplus.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=hboplus",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781503910674"
+    },
+    {
+      "title": "HBO Pop",
+      "logoUrl": "https://embedcanaisdetv.com/images/hbopop.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=hbopop",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781503931090"
+    },
+    {
+      "title": "HBO Signature",
+      "logoUrl": "https://embedcanaisdetv.com/images/hbosignature.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=hbosignature",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781503957431"
+    },
+    {
+      "title": "HBO Xtreme",
+      "logoUrl": "https://embedcanaisdetv.com/images/hboxtreme.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=hboxtreme",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781503984137"
+    },
+    {
+      "title": "Paramount Network",
+      "logoUrl": "https://embedcanaisdetv.com/images/paramountnetwork.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=paramountnetwork",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781504052698"
+    },
+    {
+      "title": "Sony Channel",
+      "logoUrl": "https://embedcanaisdetv.com/images/sonychannel.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=sonychannel",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781504083688"
+    },
+    {
+      "title": "Studio Universal",
+      "logoUrl": "https://embedcanaisdetv.com/images/studiouniversal.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=studiouniversal",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781504228989"
+    },
+    {
+      "title": "TNT",
+      "logoUrl": "https://embedcanaisdetv.com/images/tnt.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=tnt",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781504253755"
+    },
+    {
+      "title": "Warner Channel",
+      "logoUrl": "https://embedcanaisdetv.com/images/warner.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=warner",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781504362676"
+    },
+    {
+      "title": "Universal TV",
+      "logoUrl": "https://embedcanaisdetv.com/images/universaltv.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=universaltv",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781504390820"
+    },
+    {
+      "title": "Telecine Action",
+      "logoUrl": "https://embedcanaisdetv.com/images/tcaction.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=tcaction",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781504442193"
+    },
+    {
+      "title": "Telecine Cult",
+      "logoUrl": "https://embedcanaisdetv.com/images/tccult.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=tccult",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781504465358"
+    },
+    {
+      "title": "Telecine Fun",
+      "logoUrl": "https://embedcanaisdetv.com/images/tcfun.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=tcfun",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781504486239"
+    },
+    {
+      "title": "Telecine Pipoca",
+      "logoUrl": "https://embedcanaisdetv.com/images/tcpipoca.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=tcpipoca",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781504507448"
+    },
+    {
+      "title": "Telecine Premium",
+      "logoUrl": "https://embedcanaisdetv.com/images/tcpremium.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=tcpremium",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781504529325"
+    },
+    {
+      "title": "Telecine Touch",
+      "logoUrl": "https://embedcanaisdetv.com/images/tctouch.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=tctouch",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781503425140"
+      ],
+      "active": true,
+      "id": "1781504551707"
+    },
+    {
+      "title": "SIC",
+      "logoUrl": "https://i.ibb.co/dwXTjqbg/image.png",
+      "alternativeUrls": [
+        {
+          "url": "https://hellfiveosborn.github.io/WebTV/player?stream=https://d1zx6l1dn8vaj5.cloudfront.net/out/v1/b89cc37caa6d418eb423cf092a2ef970/index_4.m3u8",
+          "type": "iframe"
+        }
+      ],
+      "categoryIds": [
+        "1781505293938"
+      ],
+      "active": true,
+      "id": "1781505492478"
+    },
+    {
+      "title": "Band News",
+      "logoUrl": "https://embedcanaisdetv.com/images/bandnews.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=bandnews/",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781505534177"
+      ],
+      "active": true,
+      "id": "1781505578870"
+    },
+    {
+      "title": "CNN Brasil",
+      "logoUrl": "https://embedcanaisdetv.com/images/cnnbrasil.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=cnnbrasil/",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781505534177"
+      ],
+      "active": true,
+      "id": "1781505610239"
+    },
+    {
+      "title": "Globo News",
+      "logoUrl": "https://embedcanaisdetv.com/images/globonews.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=globonews/",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781505534177"
+      ],
+      "active": true,
+      "id": "1781505633297"
+    },
+    {
+      "title": "Joven Pan News",
+      "logoUrl": "https://embedcanaisdetv.com/images/jovempannews.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=jovempannews/",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781505534177"
+      ],
+      "active": true,
+      "id": "1781505651107"
+    },
+    {
+      "title": "Record News",
+      "logoUrl": "https://embedcanaisdetv.com/images/recordnews.png",
+      "alternativeUrls": [
+        {
+          "url": "https://embedcanaisdetv.xyz/e/index.php?canal=recordnews/",
+          "type": "redirect"
+        }
+      ],
+      "categoryIds": [
+        "1781505534177"
+      ],
+      "active": true,
+      "id": "1781505668084"
+    }
+  ],
+  "categories": [
+    {
+      "id": "1779525104846",
+      "name": "TV Aberto"
+    },
+    {
+      "id": "1779514560138",
+      "name": "Casa do Patrão"
+    },
+    {
+      "id": "1779791490943",
+      "name": "Esportes"
+    },
+    {
+      "id": "1779834373797",
+      "name": "Documentarios"
+    },
+    {
+      "id": "1779834626138",
+      "name": "Desenhos"
+    },
+    {
+      "id": "1781503425140",
+      "name": "Filmes e Séries"
+    },
+    {
+      "id": "1781505293938",
+      "name": "Portugal"
+    },
+    {
+      "id": "1781505534177",
+      "name": "Notícias"
+    }
+  ],
+  "scripts": [
+    {
+      "name": "EmbedHUB",
+      "domain": "embehub.site",
+      "subdomains": [],
+      "code": "(function(){'use strict';if(window['__webtv_embehub_bridge'])return;window['__webtv_embehub_bridge']=true;if(sessionStorage.getItem('webtv_audio_unlocked'))window._webtvAudioUnlocked=true;try{var _md=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'muted');if(_md&&_md.set&&!window.__webtv_muted_hook){window.__webtv_muted_hook=true;var _oms=_md.set;Object.defineProperty(HTMLMediaElement.prototype,'muted',{get:_md.get,set:function(v){if(window._webtvAudioUnlocked&&v===true&&!window._webtvRemoteMute)return;_oms.call(this,v);}});}}catch(e){}function postEvent(type,data){var event={source:'webtv',name:type,payload:data||{},timestamp:Date.now()};try{window.dispatchEvent(new CustomEvent(type,{detail:event}));window.dispatchEvent(new CustomEvent('webtv:event',{detail:event}));}catch(e){}try{if(window.parent&&window.parent!==window){window.parent.postMessage(event,'*');}}catch(e){}try{if(window.WebViewBridge&&window.WebViewBridge.postMessage){window.WebViewBridge.postMessage(JSON.stringify(event));}}catch(e){}try{if(window.WebTV&&window.WebTV.events&&window.WebTV.events.emit){window.WebTV.events.emit(type,data);}}catch(e){}}function waitForVideo(timeoutMs,callback){var interval=50,elapsed=0;var timer=setInterval(function(){var v=document.getElementById('player');if(v&&v.readyState>=2){clearInterval(timer);callback(v);return;}elapsed+=interval;if(elapsed>=timeoutMs){clearInterval(timer);callback(null);}},interval);}function setup(video){if(!video){console.warn('[WebTV embehub] video #player not found');return;}if(video._webtv_hooked)return;video._webtv_hooked=true;var wasPlaying=false;var lastTime=0;var timeupdateInterval=null;var lastSeekFrom=0;video.addEventListener('play',function(){postEvent('player:play',{currentTime:video.currentTime,duration:video.duration||0,isLive:!isFinite(video.duration)||video.duration>=86400});});video.addEventListener('pause',function(){if(video.ended)return;postEvent('player:pause',{currentTime:video.currentTime,duration:video.duration||0});});video.addEventListener('ended',function(){if(timeupdateInterval){clearInterval(timeupdateInterval);timeupdateInterval=null;}postEvent('player:ended',{time:0});});video.addEventListener('seeking',function(){lastSeekFrom=video.currentTime;});video.addEventListener('seeked',function(){var dir=video.currentTime>lastSeekFrom ? 'forward':'backward';postEvent('player:seeked',{time:video.currentTime,duration:video.duration||0,from:lastSeekFrom,direction:dir});});var lastTimeupdate=0;video.addEventListener('timeupdate',function(){var now=Date.now();if(now - lastTimeupdate<1000)return;lastTimeupdate=now;postEvent('player:timeupdate',{currentTime:video.currentTime,duration:video.duration||0});});var lastVolume=video.volume;video.addEventListener('volumechange',function(){var dir=(video.volume>lastVolume)? 'up':'down';lastVolume=video.volume;postEvent('player:volume:changed',{volume:video.volume,muted:video.muted,direction:dir});if(video.muted)postEvent('player:muted',{});else postEvent('player:unmuted',{volume:video.volume});});video.addEventListener('error',function(){var err=video.error;postEvent('player:error',{message:err ? err.message:'unknown',code:err ? err.code:0});});postEvent('player:loaded',{duration:video.duration||0,isLive:!isFinite(video.duration)||video.duration>=86400});var KEY_PLAY_PAUSE=[13,23,32,179,415];document.addEventListener('keydown',function(e){if(KEY_PLAY_PAUSE.indexOf(e.keyCode)===-1)return;var tag=(document.activeElement&&document.activeElement.tagName||'').toLowerCase();if(tag==='input'||tag==='textarea'||tag==='select')return;var target=e.target;if(target&&target.isContentEditable)return;e.preventDefault();if(video.paused){video.play().catch(function(){});}else{video.pause();}},true);function requestFS(){var el=video;if(el.requestFullscreen){el.requestFullscreen().catch(function(){});return;}if(el.webkitRequestFullscreen){el.webkitRequestFullscreen();return;}if(el.mozRequestFullScreen){el.mozRequestFullScreen();return;}if(el.msRequestFullscreen){el.msRequestFullscreen();return;}if(el.webkitEnterFullscreen){el.webkitEnterFullscreen();return;}try{el.enterFullscreen&&el.enterFullscreen();}catch(e){}}var _fsAttempted=false;function tryAutoFS(){if(_fsAttempted)return;_fsAttempted=true;try{requestFS();}catch(e){}}document.addEventListener('click',function fsOnce(){document.removeEventListener('click',fsOnce,true);tryAutoFS();},true);tryAutoFS();window.WebTV=window.WebTV||{};window.WebTV.player={play:function(){return video.play().then(function(){return{ok:true};}).catch(function(e){return{ok:false,reason:e.message};});},pause:function(){video.pause();return{ok:true};},stop:function(){video.pause();video.currentTime=0;return{ok:true};},seek:function(t){try{video.currentTime=Number(t);}catch(e){}return{ok:true,time:video.currentTime};},rewind:function(s){s=Number(s)||10;video.currentTime=Math.max(0,video.currentTime - s);return{ok:true,time:video.currentTime};},forward:function(s){s=Number(s)||10;video.currentTime=Math.min(video.duration||99999,video.currentTime + s);return{ok:true,time:video.currentTime};},volumeUp:function(s){s=Number(s)||0.1;video.volume=Math.min(1,video.volume + s);video.muted=false;return{ok:true,volume:video.volume};},volumeDown:function(s){s=Number(s)||0.1;video.volume=Math.max(0,video.volume - s);return{ok:true,volume:video.volume};},mute:function(){video.muted=true;return{ok:true};},unmute:function(){video.muted=false;return{ok:true,volume:video.volume};},getStatus:function(){return{found:true,paused:video.paused,muted:video.muted,volume:video.volume,currentTime:video.currentTime,duration:video.duration||0,src:video.currentSrc||video.src||'',quality:{current:0,levels:[]}};},quality:{getLevels:function(){return null;},getCurrent:function(){return 0;},set:function(){return false;},setAuto:function(){return true;}}};window.WebTV.toggleAudioMute=function(){window._webtvRemoteMute=true;video.muted=!video.muted;window._webtvRemoteMute=false;};window.WebTV.unmuteAudio=function(){video.muted=false;video.volume=1.0;video.play().catch(function(){});window._webtvAudioUnlocked=true;try{sessionStorage.setItem('webtv_audio_unlocked','1');}catch(e){}postEvent('player:audio:unlocked',{volume:1.0});};console.log('[WebTV] embehub bridge active — player #player hooked, API WebTV.player.* ready');}if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',function(){waitForVideo(15000,setup);});}else{waitForVideo(15000,setup);}})();",
+      "enabled": true,
+      "domains": [
+        "embehub.site"
+      ],
+      "urls": [
+        "https://api.embehub.site/watch/casadopatrao1",
+        "https://api.embehub.site/watch/casadopatrao2",
+        "https://api.embehub.site/watch/casadopatrao3",
+        "https://api.embehub.site/watch/casadopatrao4",
+        "https://api.embehub.site/watch/casadopatrao5",
+        "https://api.embehub.site/watch/casadopatrao6",
+        "https://api.embehub.site/watch/casadopatrao7",
+        "https://api.embehub.site/watch/casadopatrao8",
+        "https://api.embehub.site/watch/globosp",
+        "https://api.embehub.site/watch/recordsp",
+        "https://api.embehub.site/watch/sbt"
+      ],
+      "id": "1781121040091",
+      "createdAt": 1781121040091,
+      "updatedAt": 1781121040091
+    },
+    {
+      "name": "GloboPlayTribuna",
+      "domain": "globo.com",
+      "subdomains": [],
+      "code": "!function(){\"use strict\";if(!window.__webtv_globoplay_replace){window.__webtv_globoplay_replace=!0;var e=\"eyJhbGciOiJSUzI1NiIsImtpZCI6Ijg5NWIwYmIwLTI4ODMtNDE3MC1hMDY2LTZkMDIwZjkzNGRlMyIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsiZ2xvYm9wbGF5LXdlYkBnbG9ib2lkLWNvbm5lY3QiLCJ2b3RhY2FvLXByb2RAYXBwcy5nbG9ib2lkIl0sImV4cCI6MTc5NjY4Mjk4MywiaWF0IjoxNzgxMTMwOTgxLCJpc3MiOiJodHRwczovL2dvaWRjLmdsb2JvLmNvbS9hdXRoL3JlYWxtcy9nbG9iby5jb20iLCJqdGkiOiIxNGNhZjY1Ny05NTc0LTQyMjMtYjk1Yi03NmY5MmI2MTJhODAiLCJub25jZSI6ImVlMTc3YzEwLTg4Y2ItNDYwZi04NTNjLTM1OTgyYjk3OTAwYiIsInNjcCI6WyJvcGVuaWQiLCJwcm9maWxlLWdsb2JvcGxheSJdLCJzZXNzaW9uX3N0YXRlIjoiNGY5MzY3MTgtNTg5Ni00MWJhLWI0NWYtMjE3ZTViY2JmZjY0Iiwic3ViIjoiMDhhNTYyYmMtMjIxOC00OTI4LThjOTktZjc4MGMyZWRmNDZiIiwidHlwIjoiUmVmcmVzaCJ9.V_EitBuSUG0nEXne-c6F3R-gnc9IO5HC-W-g_59ZvSQjYm0A8bhRSW4R6isuC6VsF0KKAj10yU7iZQxaRwvW28-pWM1__v2CoGi1VodXV3Rhej38C8R5Z8EL-j5DGiQk8tKAAGh1rG1V4EJtj7Kn6AywUB5NmyPjMu83-wcsnSWlbo8g0MLUiIOcKGx4MUdL2QmYf-I1BMiJLgxQV0E7y7glQziW-1fwKRL4Ao0r72e90X85SJ8t8uJD96u-wnYihjuIgOPUHjQ2MDJ3dGoLsKmuuWsK_ytyiJrl37zV5oeTIyIiuQQ0x_WCX04yqN2CKUILMOZAOEKjdM_psoF0JA\",t=\"eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJnbG9ib0lkIjoiMDhhNTYyYmMtMjIxOC00OTI4LThjOTktZjc4MGMyZWRmNDZiIiwgInVzZXJOYW1lIjoiSm9yZ2UgQWx2ZXMiLCAicGhvdG9VcmwiOiJodHRwczovL2xoMy5nb29nbGV1c2VyY29udGVudC5jb20vYS9BQ2c4b2NMUFQxU3lLUWJRU2J4dm5xNGhEc3N1OVZBNFo3d3BSRXBTV0J3ZmRTV2wwaUduUkw4PXM5Ni1jIn0.iGfnoCKIsZC1eMTtejh1ElSNadxIcN5aHCGhD4BHwvOuI7rBUSdR5um193Wt0v2qZy0LGBFuD4IGhD12GH9kN8yr-QzSn4e2dww3p9aiLp4lBPe7LTntgkA0tl7zGJ1uU_VoNiti5dC_kULVbG8Tjj6R5enjodXoNJbWa8k3ap2JSfDrpWUt_47Jz5hyto05mQjzRjQmGtQD0Sb5_FgFwl78evNtJPQgPWeCrKCXlFFO4NyiLDwKmpUjIPsDCgCf9G7g0ZGLmwzJApsWyUOWHjK0Pqo6Y24wPBC5Yzt6s_MScR0ESbMKuLR0q9bcl02bwxE86GwKX0GhJGw3UMAKng\",n=\"1acbd484bd02f09cff8051b156da3fd5958386a677a3649614d5066307a6f61515231756e63616c395835524c4a70644d4c50334f4d4e744d41614d674f75534647645172646935476a44774764387271716f6c77623674784e364163674c6f4e35694c6455513d3d3a303a756e3068763772637935626c3270677a37676c6a\",o=\"6a9cc953-1e63-47ab-8b7d-4eb7ce72e024\",a=\"08a562bc-2218-4928-8c99-f780c2edf46b\",r=\"TV TRIBUNA\",i=\"4452349\",l=\"https://goidc.globo.com/auth/realms/globo.com/protocol/openid-connect/token\",c=\"https://playback.video.globo.com/v5/video-session\",s=\"globoplay-web@globoid-connect\",d=null,u=['header, nav, [role=\"banner\"], [class*=\"header\"], [class*=\"nav\"],','[class*=\"menu\"], [class*=\"sidebar\"], [class*=\"banner\"],','[class*=\"footer\"], footer, [role=\"contentinfo\"],','[class*=\"channel\"], [class*=\"catalog\"], [class*=\"tab\"],','[class*=\"program\"], [class*=\"grade\"], [class*=\"epg\"],','[class*=\"recommend\"], [class*=\"carousel\"], [class*=\"swiper\"],','[class*=\"discover\"], [class*=\"explore\"], [class*=\"grid\"],','[class*=\"listing\"], [class*=\"feed\"], [class*=\"row\"],','.prog-box, .search-box, .cookie-banner, [class*=\"cookie\"],','[class*=\"modal\"]:not(#webtv-fullscreen-container),','[class*=\"overlay\"]:not(#webtv-fullscreen-container),','[class*=\"ad-\"], [class*=\"banner-ad\"], [id*=\"ad-\"],','iframe:not([title*=\"video\"]), [class*=\"vpaid\"],','[class*=\"stitched\"], [class*=\"branding\"]'].join(\" \"),m=[13,23,32,179,415];document.addEventListener(\"keydown\",function(e){if(-1!==m.indexOf(e.keyCode)){var t=(document.activeElement&&document.activeElement.tagName||\"\").toLowerCase();if(!(\"input\"===t||\"textarea\"===t||\"select\"===t||document.activeElement&&document.activeElement.isContentEditable)){e.preventDefault();var n=L();n.paused?n.play().catch(function(){}):n.pause()}}},!0);var p=!1;document.addEventListener(\"click\",function e(){document.removeEventListener(\"click\",e,!0),C()},!0),window.WebTV=window.WebTV||{},window.WebTV.player={play:function(){return L().play().then(function(){return{ok:!0}}).catch(function(e){return{ok:!1,reason:e.message}})},pause:function(){return L().pause(),{ok:!0}},stop:function(){var e=L();return e.pause(),e.currentTime=0,{ok:!0}},seek:function(e){var t=L();return!isFinite(t.duration)||t.duration>=86400?{ok:!1,reason:\"live cannot seek\"}:(t.currentTime=Math.max(0,Math.min(e,t.duration||0)),{ok:!0,time:t.currentTime})},rewind:function(e){var t=L();return t.currentTime=Math.max(0,t.currentTime-(e||10)),{ok:!0,time:t.currentTime}},forward:function(e){var t=L();return isFinite(t.duration)?(t.currentTime=Math.min(t.duration,t.currentTime+(e||10)),{ok:!0,time:t.currentTime}):{ok:!0,time:t.currentTime}},volumeUp:function(e){var t=L();return t.volume=Math.min(1,t.volume+(e||.05)),{ok:!0,volume:t.volume}},volumeDown:function(e){var t=L();return t.volume=Math.max(0,t.volume-(e||.05)),{ok:!0,volume:t.volume}},mute:function(){return L().muted=!0,{ok:!0}},unmute:function(){return L().muted=!1,{ok:!0}},getStatus:function(){var e=L();return{ok:!0,playing:!e.paused,currentTime:e.currentTime,duration:e.duration||0,volume:e.volume,muted:e.muted,isLive:!isFinite(e.duration)||e.duration>=86400,readyState:e.readyState}},reload:function(){return x(),{ok:!0}},quality:{getLevels:function(){var e=window.__webtv_hls;return e?e.levels.map(function(e,t){return{index:t,height:e.height,bitrate:e.bitrate,width:e.width,frameRate:e.frameRate}}):[]},getCurrent:function(){var e=window.__webtv_hls;return e?e.currentLevel:-1},set:function(e){var t=window.__webtv_hls;return!!t&&(t.currentLevel=e,!0)},setAuto:function(){var e=window.__webtv_hls;return!!e&&(e.currentLevel=-1,!0)}}},window.WebTV.toggleAudioMute=function(){var e=L();return e.muted=!e.muted,e.muted},window.WebTV.unmuteAudio=function(){var e=L();e.muted=!1,e.play().catch(function(){})},\"loading\"===document.readyState?document.addEventListener(\"DOMContentLoaded\",E):E()}function v(e,t){var n={source:\"webtv\",name:e,payload:t||{},timestamp:Date.now()};try{window.dispatchEvent(new CustomEvent(e,{detail:n}))}catch(e){}try{window.dispatchEvent(new CustomEvent(\"webtv:event\",{detail:n}))}catch(e){}try{window.parent&&window.parent!==window&&window.parent.postMessage(n,\"*\")}catch(e){}try{window.WebViewBridge&&window.WebViewBridge.postMessage&&window.WebViewBridge.postMessage(JSON.stringify(n))}catch(e){}try{window.WebTV&&window.WebTV.events&&window.WebTV.events.emit&&window.WebTV.events.emit(e,t)}catch(e){}}function y(e){var t=document.getElementById(\"webtv-status-overlay\");t||((t=document.createElement(\"div\")).id=\"webtv-status-overlay\",t.style.cssText=[\"position:fixed\",\"top:50%\",\"left:50%\",\"transform:translate(-50%,-50%)\",\"z-index:2147483647\",\"padding:14px 22px\",\"background:rgba(0,0,0,0.75)\",\"color:#00ff7f\",'font:600 18px/1.4 -apple-system,BlinkMacSystemFont,\"Segoe UI\",Roboto,sans-serif',\"text-align:center\",\"border-radius:8px\",\"box-shadow:0 0 18px rgba(0,255,127,0.55), 0 2px 8px rgba(0,0,0,0.6)\",\"text-shadow:0 0 6px rgba(0,255,127,0.6)\",\"pointer-events:none\",\"opacity:0\",\"transition:opacity 0.15s ease\",\"max-width:80vw\"].join(\";\"),(document.body||document.documentElement).appendChild(t),t.offsetHeight),t.textContent=e,t.style.opacity=\"1\",d&&clearTimeout(d),d=setTimeout(function(){b()},6e4)}function b(){d&&(clearTimeout(d),d=null);var e=document.getElementById(\"webtv-status-overlay\");e&&(e.style.opacity=\"0\",setTimeout(function(){var e=document.getElementById(\"webtv-status-overlay\");e&&e.parentNode&&e.parentNode.removeChild(e)},200))}function f(){var t=\"globoid-tokens-globoplay-web@globoid-connect\",n=null;try{n=JSON.parse(localStorage.getItem(t))}catch(e){}var o=n&&n.refresh_token?n.refresh_token:e;return fetch(l,{method:\"POST\",headers:{\"Content-Type\":\"application/x-www-form-urlencoded\"},body:\"grant_type=refresh_token&refresh_token=\"+encodeURIComponent(o)+\"&client_id=\"+encodeURIComponent(s)}).then(function(e){return e.json()}).then(function(e){if(e.access_token){var n={access_token:e.access_token,id_token:e.id_token||\"\",refresh_token:e.refresh_token||o};try{localStorage.setItem(t,JSON.stringify(n))}catch(e){}console.log(\"[WebTV Globoplay] Token refreshed (expires_in: \"+(e.expires_in||\"?\")+\"s)\")}return e.access_token})}function h(e){return fetch(c,{method:\"POST\",headers:{\"Content-Type\":\"application/json\",Authorization:\"Bearer \"+e},body:JSON.stringify({player_type:\"desktop\",video_id:i,quality:\"max\",content_protection:\"none\",vsid:\"webtv-\"+Date.now(),tz:\"-03:00\",capabilities:{low_latency:!0,smart_mosaic:!1,max_frame_rate:\"60\",dvr:!1},consumption:\"streaming\",metadata:{name:\"web\",device:{type:\"desktop\",os:{}}},version:2,ts:Date.now()})}).then(function(e){return e.json()}).then(function(e){var t=[];if(e.sources&&e.sources.hls&&t.push(e.sources.hls),e.resources)for(var n=0;n<e.resources.length;n++){var o=e.resources[n];o.players&&o.players.hls&&t.push(o.players.hls),o.url&&o.url.indexOf(\".m3u8\")>-1&&t.push(o.url)}for(var a=0;a<t.length;a++)if(\"string\"==typeof t[a]&&t[a].indexOf(\".m3u8\")>-1)return console.log(\"[WebTV Globoplay] Stream URL obtained via API\"),t[a];throw new Error(\"No HLS stream in video-session response\")})}function w(e){return!e||!e.startTime||performance.now()-e.startTime<6e4}function g(){var e=W();return e?{video:e,readyState:e.readyState,currentTime:e.currentTime,paused:e.paused,videoWidth:e.videoWidth,networkState:e.networkState}:null}function T(){for(var e=document.querySelectorAll(\"script\"),t=0;t<e.length;t++){var n=(e[t].textContent||\"\").match(/https:\\/\\/live-[a-z0-9-]+\\.video\\.globo\\.com\\/[^\\s\"'<>]+\\/playlist\\.m3u8[^\\s\"'<>]*/);if(n)return n[0]}for(var o=performance.getEntriesByType(\"resource\"),a=null,r=null,i=0;i<o.length;i++){var l=o[i].name;if(/\\.m3u8(\\?|$)/i.test(l)&&(/live-/.test(l)&&w(o[i]))){if(/\\/playlist\\.m3u8(\\?|$)/.test(l)){a=l;break}null===r&&(r=l)}}return a||r}function k(){var e=\"webtv-clean-ui\";if(!document.getElementById(e)){var t=document.createElement(\"style\");t.id=e,t.textContent=[u+\" { display: none !important; visibility: hidden !important; }\",\"html, body { background: #000 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }\"].join(\"\\n\"),document.head.appendChild(t)}}function I(){var e=\"webtv-full-clean\";if(!document.getElementById(e)){var t=document.createElement(\"style\");t.id=e,t.textContent=['[class*=\"clappr\"]:not(#webtv-fullscreen-container),[data-player],.player-container,','#player,[id*=\"player-\"]:not(#webtv-player)',\" { visibility: hidden !important; pointer-events: none !important; }\",\"#webtv-fullscreen-container { position: fixed !important; top: 0 !important; left: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 99999 !important; background: #000 !important; display: block !important; visibility: visible !important; }\",\"#webtv-player { width: 100% !important; height: 100% !important; object-fit: contain !important; display: block !important; visibility: visible !important; }\",\"#webtv-player::-webkit-media-controls { display: flex !important; }\"].join(\"\\n\"),document.head.appendChild(t)}}function L(){var e=document.querySelector(\"video[src]\")||document.querySelector(\"video\");if(e)return e.id=\"webtv-player\",e.muted=!0,e.setAttribute(\"playsinline\",\"\"),e.setAttribute(\"autoplay\",\"\"),e.setAttribute(\"muted\",\"\"),e.controls=!0,e;var t=document.createElement(\"video\");return t.id=\"webtv-player\",t.muted=!0,t.setAttribute(\"playsinline\",\"\"),t.setAttribute(\"autoplay\",\"\"),t.setAttribute(\"muted\",\"\"),t.controls=!0,t.style.cssText=\"width:100%;height:100%;object-fit:contain;display:block\",t}function S(e){if(window.Hls)return e(window.Hls);var t=document.createElement(\"script\");t.src=\"https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js\",t.onload=function(){e(window.Hls)},t.onerror=function(){console.error(\"[WebTV Globoplay] Hls.js CDN load failed\"),v(\"player:error\",{reason:\"hlsjs-cdn-failed\"})},document.head.appendChild(t)}function _(e){var t=L();if(function(e){e.muted=!0,e.setAttribute(\"muted\",\"\"),e.setAttribute(\"playsinline\",\"\"),e.controls=!0;var t=document.getElementById(\"webtv-fullscreen-container\");t||((t=document.createElement(\"div\")).id=\"webtv-fullscreen-container\"),e.parentNode!==t&&t.appendChild(e);var n=document.body;n.style.cssText=\"margin:0;padding:0;overflow:hidden;background:#000\";for(var o=Array.prototype.slice.call(n.children),a=0;a<o.length;a++){var r=o[a];if(r!==t&&\"webtv-clean-ui\"!==r.id&&\"SCRIPT\"!==r.tagName)try{n.removeChild(r)}catch(e){try{r.style.display=\"none\"}catch(e){}}}t.parentNode!==n&&n.appendChild(t)}(t),I(),!window.Hls||!Hls.isSupported())return t.canPlayType(\"application/vnd.apple.mpegurl\")?(t.src=e,t.play().catch(function(){}),M(t),void v(\"player:loaded\",{stream:\"native-hls\",isLive:!0})):void v(\"player:error\",{reason:\"hls-not-supported\"});var n=new Hls({enableWorker:!0,lowLatencyMode:!1,backBufferLength:30,maxBufferLength:20,maxMaxBufferLength:60,maxBufferSize:3e7,liveSyncDurationCount:3,liveMaxLatencyDurationCount:6,capLevelToPlayerSize:!0,startLevel:-1,fragLoadingMaxRetry:3,levelLoadingMaxRetry:3,manifestLoadingMaxRetry:3,abrEwmaDefaultEstimate:5e6,abrBandwidthFactor:.7,enableSoftwareAES:!1,xhrSetup:function(e){try{e.setRequestHeader(\"Referer\",\"https://globoplay.globo.com/\")}catch(e){}}});n.loadSource(e),n.attachMedia(t),n.on(Hls.Events.MANIFEST_PARSED,function(){t.play().catch(function(){}),M(t),v(\"player:loaded\",{stream:\"hls.js\",isLive:!0,levels:n.levels.length,autoLevel:n.autoLevelEnabled}),console.log(\"[WebTV Globoplay] Playing TV Tribuna — \"+r)}),n.on(Hls.Events.ERROR,function(e,t){t.fatal&&(console.error(\"[WebTV Globoplay] HLS fatal:\",t.type,t.details),v(\"player:error\",{type:t.type,details:t.details}),x())}),window.__webtv_hls=n}function x(){console.log(\"[WebTV Globoplay] Renewing stream...\"),y(\"Reconectando...\"),f().then(function(e){return h(e)}).then(function(e){var t=window.__webtv_hls;t?(t.loadSource(e),t.attachMedia(L())):_(e)}).catch(function(){var e=T();e?_(e):(y(\"Falha ao reconectar\"),setTimeout(b,4e3))})}function M(e){if(!e._webtv_hooked){e._webtv_hooked=!0,e.addEventListener(\"play\",function(){v(\"player:play\",{currentTime:e.currentTime,duration:e.duration||0,isLive:!isFinite(e.duration)||e.duration>=86400})}),e.addEventListener(\"pause\",function(){e.ended||v(\"player:pause\",{currentTime:e.currentTime,duration:e.duration||0})}),e.addEventListener(\"ended\",function(){v(\"player:ended\",{time:0})});var t=0;e.addEventListener(\"seeking\",function(){t=e.currentTime}),e.addEventListener(\"seeked\",function(){var n=e.currentTime>t?\"forward\":\"backward\";v(\"player:seeked\",{time:e.currentTime,duration:e.duration||0,from:t,direction:n})});var n=0;e.addEventListener(\"timeupdate\",function(){var t=Date.now();t-n<1e3||(n=t,v(\"player:timeupdate\",{currentTime:e.currentTime,duration:e.duration||0}))}),e.addEventListener(\"volumechange\",function(){v(e.muted?\"player:muted\":\"player:unmuted\",{volume:e.volume})}),e.addEventListener(\"error\",function(){v(\"player:error\",{code:e.error?e.error.code:-1,message:e.error?e.error.message:\"\"})})}}function C(){if(!p){p=!0;try{!function(){var e=document.documentElement;try{if(e.requestFullscreen)return void e.requestFullscreen().catch(function(){});if(e.webkitRequestFullscreen)return void e.webkitRequestFullscreen();if(e.mozRequestFullScreen)return void e.mozRequestFullScreen();if(e.msRequestFullscreen)return void e.msRequestFullscreen();if(e.webkitEnterFullscreen)return void e.webkitEnterFullscreen();e.enterFullscreen&&e.enterFullscreen()}catch(e){}}()}catch(e){}}}function W(){var e=document.querySelector(\".player-with-broadcasts-navigation video:not(.broadcast-thumb__video)\");if(e)return e;for(var t=document.querySelectorAll(\"video\"),n=0;n<t.length;n++)if(!(t[n].className&&t[n].className.indexOf(\"broadcast-thumb\")>-1))return t[n];return null}function E(){console.log(\"[WebTV Globoplay] Bootstrap — \"+r+\" (Santos/SP)\"),y(\"Iniciando WebTV...\"),k();var i=document.cookie.indexOf(\"GLOBO_ID=\")>-1&&document.cookie.indexOf(\"GLBID=\")>-1;if(function(){var r=\".globo.com\",i=\";max-age=31536000\";document.cookie=\"GLOBO_ID=\"+t+\";domain=\"+r+\";path=/\"+i,document.cookie=\"GLBID=\"+n+\";domain=\"+r+\";path=/\"+i,document.cookie=\"hsid=\"+o+\";domain=\"+r+\";path=/\"+i;var l=\"globoid-tokens-globoplay-web@globoid-connect\",c=null;try{c=localStorage.getItem(l)}catch(e){}if(!c){var s={access_token:\"\",id_token:\"\",refresh_token:e};try{localStorage.setItem(l,JSON.stringify(s))}catch(e){}}var d=\"globoid-authorization-aeid-globoplay-web@globoid-connect\";try{localStorage.getItem(d)||localStorage.setItem(d,JSON.stringify({authorizations:{\"media-rights\":{aeids:[{actions:[{name:\"action_service_4728\",contents:null},{name:\"action_service_6870\",contents:null}],aeid:\"portal-globocom\",status:\"authorized\",type:\"media-rights\"},{actions:[{name:\"action_service_4654\",contents:null}],aeid:\"globoplay-gratuito\",status:\"authorized\",type:\"media-rights\"}],globoId:a}}}))}catch(e){}var u=\"glb_ppid_data\";try{localStorage.getItem(u)||localStorage.setItem(u,JSON.stringify({glbId:a,ppid:\"2a283d101cc998e7a17ae89a73e9af9e637b1cbf58a9d081d033b2ceb638b7e8\"}))}catch(e){}console.log(\"[WebTV Globoplay] Session injected\")}(),console.log(\"[WebTV Globoplay] Session: \"+(i?\"WebView cookies\":\"injected (needs reload)\")),y(i?\"Sessao ativa\":\"Injetando sessao...\"),!i){var l=\"__webtv_reload_ts\",c=Date.now(),s=0;try{s=parseInt(sessionStorage.getItem(l)||\"0\",10)}catch(e){s=window[l]||0}if(c-s>15e3){try{sessionStorage.setItem(l,String(c))}catch(e){try{window[l]=c}catch(e){}}console.log(\"[WebTV Globoplay] Reloading to activate cookies...\");try{location.reload()}catch(e){}return}return console.error(\"[WebTV Globoplay] Still anonymous after reload. Cookies may be invalid.\"),void v(\"player:error\",{reason:\"anonymous-after-reload\"})}var d=0,u=setInterval(function(){d+=50;var e=g();if(e&&e.readyState>=2&&e.currentTime>3&&!e.paused){var t=T();if(t)return clearInterval(u),console.log(\"[WebTV Globoplay] Clappr validated (t=\"+e.currentTime.toFixed(1)+\"s) — replacing with Hls.js\"),y(\"Capturando source stream...\"),void j(t)}if(100===d?y(\"Aguardando player carregar...\"):3e3===d?y(\"Aguardando reproducao iniciar...\"):6e3===d&&y(\"Quase la...\"),d>=8e3){clearInterval(u);var n=T();if(n)return console.log(\"[WebTV Globoplay] Clappr ainda nao validou, mas m3u8 disponivel. Tentando replace...\"),y(\"Capturando source stream...\"),void j(n);console.log(\"[WebTV Globoplay] No m3u8 in 8s. Trying API...\"),y(\"Solicitando novo token...\"),S(function(){f().then(function(e){return h(e)}).then(function(e){console.log(\"[WebTV Globoplay] Stream URL obtained via API\"),y(\"Capturando source stream...\"),j(e)}).catch(function(e){console.warn(\"[WebTV Globoplay] API failed:\",e&&e.message),y(\"Reconectando...\");var t=0,n=setInterval(function(){if(++t%2==0){var e=g();if(e&&e.readyState>=2&&e.currentTime>3&&!e.paused){var o=T();if(o)return clearInterval(n),console.log(\"[WebTV Globoplay] Clappr validated at \"+500*t+\"ms — replacing\"),y(\"Capturando source stream...\"),void j(o)}}var a=T();a?(clearInterval(n),console.log(\"[WebTV Globoplay] m3u8 found during poll at \"+500*t+\"ms\"),y(\"Capturando source stream...\"),j(a)):t>60&&(clearInterval(n),console.error(\"[WebTV Globoplay] No m3u8 found after 30s. Tokens may be invalid.\"),y(\"Falha: stream nao encontrada\"),v(\"player:error\",{reason:\"no-m3u8-found\"}),setTimeout(b,4e3))},500)})})}},50)}function j(e){var t=W();t||(console.error(\"[WebTV Globoplay] No <video> found, creating new one\"),t=L(),document.body.appendChild(t));try{t.pause()}catch(e){}try{t.removeAttribute(\"src\"),t.load()}catch(e){}I();var n=document.getElementById(\"webtv-fullscreen-container\");n||((n=document.createElement(\"div\")).id=\"webtv-fullscreen-container\"),t.parentNode!==n&&n.appendChild(t),n.parentNode!==document.body&&document.body.appendChild(n),t.id=\"webtv-player\",t.muted=!0,t.controls=!0,t.setAttribute(\"playsinline\",\"\"),console.log(\"[WebTV Globoplay] Loading Hls.js...\"),y(\"Injetando Hls.js...\"),S(function(){if(!window.Hls||!Hls.isSupported())return t.canPlayType(\"application/vnd.apple.mpegurl\")?(t.src=e,t.play().catch(function(){}),M(t),v(\"player:loaded\",{stream:\"native-hls\",isLive:!0}),b(),void C()):(y(\"HLS nao suportado\"),v(\"player:error\",{reason:\"hls-not-supported\"}),void setTimeout(b,4e3));var n=new Hls({enableWorker:!0,lowLatencyMode:!1,backBufferLength:30,maxBufferLength:20,maxMaxBufferLength:60,maxBufferSize:3e7,liveSyncDurationCount:3,liveMaxLatencyDurationCount:6,capLevelToPlayerSize:!0,startLevel:-1,fragLoadingMaxRetry:3,levelLoadingMaxRetry:3,manifestLoadingMaxRetry:3,abrEwmaDefaultEstimate:5e6,abrBandwidthFactor:.7,enableSoftwareAES:!1,xhrSetup:function(e){try{e.setRequestHeader(\"Referer\",\"https://globoplay.globo.com/\")}catch(e){}}});n.loadSource(e),n.attachMedia(t),n.on(Hls.Events.MANIFEST_PARSED,function(){t.play().catch(function(){}),M(t),v(\"player:loaded\",{stream:\"hls.js\",isLive:!0,levels:n.levels.length}),console.log(\"[WebTV Globoplay] Playing TV Tribuna — \"+r),b(),C()}),n.on(Hls.Events.ERROR,function(e,t){t.fatal&&(console.error(\"[WebTV Globoplay] HLS fatal:\",t.type,t.details),y(\"Reconectando...\"),v(\"player:error\",{type:t.type,details:t.details}),x())}),window.__webtv_hls=n})}}();",
+      "enabled": true,
+      "domains": [
+        "globo.com"
+      ],
+      "urls": [
+        "https://globoplay.globo.com/tv-globo/ao-vivo/6120663/"
+      ],
+      "channelIds": [
+        "1781127805634"
+      ],
+      "id": "1781224515189",
+      "createdAt": 1781224515189,
+      "updatedAt": 1781226415248
+    },
+    {
+      "name": "EmbedDeCanais Player Simples",
+      "domain": "embedcanaisdetv.xyz",
+      "subdomains": [],
+      "code": "!function(){\"use strict\";if(!window.__webtv_embedcanais_simple){window.__webtv_embedcanais_simple=!0;var e=\"webtv-player-video\",t=[\"#vipModal\",\"#embedBtn\",\"#embedModal\",\".embed-modal\",\"#p2pHud\",\"#vipRecoveryHud\",\"#erro\",\".vip-modal-overlay\",\".vip-modal-content\",'[id^=\"vipModal\"]','[class*=\"vip-modal\"]'].join(\",\"),n=[\"#vipModal,#embedBtn,#embedModal,.embed-modal,#p2pHud,#vipRecoveryHud,#erro,\",'.vip-modal-overlay,.vip-modal-content,[id^=\"vipModal\"],[class*=\"vip-modal\"]{',\"display:none!important;visibility:hidden!important;opacity:0!important;\",\"pointer-events:none!important;z-index:-2147483647!important}\"].join(\"\"),r=null,o=null,i=null;try{sessionStorage.getItem(\"webtv_audio_unlocked\")&&(window._webtvAudioUnlocked=!0)}catch(e){}try{var a=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,\"muted\");if(a&&a.set&&!window.__webtv_muted_hook){window.__webtv_muted_hook=!0;var d=a.set;Object.defineProperty(HTMLMediaElement.prototype,\"muted\",{get:a.get,set:function(e){window._webtvAudioUnlocked&&!0===e&&!window._webtvRemoteMute||d.call(this,e)}})}}catch(e){}var u={play:function(){var e=L();return e?e.play().then(function(){return{ok:!0,time:e.currentTime}}).catch(function(e){return{ok:!1,reason:String(e)}}):Promise.resolve({ok:!1,reason:\"no video\"})},pause:function(){var e=L();return e?(e.pause(),{ok:!0}):{ok:!1}},stop:function(){var e=L();if(!e)return{ok:!1};e.pause();try{e.currentTime=0}catch(e){}return{ok:!0}},seek:function(e){var t=L();return t?(t.currentTime=Math.max(0,Math.min(t.duration||1/0,e)),{ok:!0,time:t.currentTime}):{ok:!1}},rewind:function(e){var t=L();return t?(t.currentTime=Math.max(0,t.currentTime-(e||10)),{ok:!0,time:t.currentTime}):{ok:!1}},forward:function(e){var t=L();return t?(t.currentTime=Math.min(t.duration||1/0,t.currentTime+(e||10)),{ok:!0,time:t.currentTime}):{ok:!1}},volumeUp:function(e){var t=L();return t?(t.volume=Math.min(1,t.volume+(e||.1)),t.muted=!1,{ok:!0,volume:t.volume}):{ok:!1}},volumeDown:function(e){var t=L();return t?(t.volume=Math.max(0,t.volume-(e||.1)),{ok:!0,volume:t.volume}):{ok:!1}},mute:function(){var e=L();return e?(window._webtvRemoteMute=!0,e.muted=!0,window._webtvRemoteMute=!1,{ok:!0}):{ok:!1}},unmute:function(){var e=L();return e?(e.muted=!1,e.volume||(e.volume=1),{ok:!0,volume:e.volume}):{ok:!1}},fullscreen:function(){var e=L();if(!e)return{ok:!1};var t=e.requestFullscreen||e.webkitRequestFullscreen||e.mozRequestFullScreen||e.msRequestFullscreen;if(!t)return{ok:!1};var n=t.call(e);return n&&n.catch&&n.catch(function(){}),{ok:!0}},getStatus:function(){var e=L();if(!e)return{found:!1,quality:{current:0,levels:[]}};var t=window.__webtv_hls,n=t&&void 0!==t.currentLevel?t.currentLevel:-1;return{found:!0,paused:e.paused,muted:e.muted,volume:e.volume,currentTime:e.currentTime,duration:e.duration||0,src:e.currentSrc,url:r,isLive:k(e),quality:{current:-1===n?0:n+1,levels:T()}}},quality:{getLevels:function(){return T()},getCurrent:function(){var e=window.__webtv_hls;return e?-1===e.currentLevel?0:e.currentLevel+1:0},set:function(e){var t=window.__webtv_hls;if(!t)return!1;try{return t.autoLevelEnabled=!1,t.currentLevel=0===e?-1:e-1,M(\"player:quality:changed\",{quality:e,levels:T()}),!0}catch(e){return!1}},setAuto:function(){return this.set(0)}},reload:function(){try{window.__webtv_hls&&(window.__webtv_hls.destroy(),window.__webtv_hls=null)}catch(e){}return x(r),{ok:!0}},destroy:function(){try{window.__webtv_hls&&(window.__webtv_hls.destroy(),window.__webtv_hls=null)}catch(e){}var e=L();if(e){e.pause(),e.removeAttribute(\"src\");try{e.load()}catch(e){}}return{ok:!0}}};window.WebTV=window.WebTV||{},window.WebTV.player=u,window.WebTVPlayer=u,window.WebTV.toggleAudioMute=function(){var e=L();e&&(window._webtvRemoteMute=!0,e.muted=!e.muted,window._webtvRemoteMute=!1)},window.WebTV.unmuteAudio=function(){try{sessionStorage.setItem(\"webtv_audio_unlocked\",\"1\")}catch(e){}window._webtvAudioUnlocked=!0;var e=L();e&&(e.muted=!1,e.volume=1),M(\"player:audio:unlocked\",{volume:1})};var c=[13,23,32,179,415];document.addEventListener(\"keydown\",function(e){if(-1!==c.indexOf(e.keyCode)){var t=(document.activeElement&&document.activeElement.tagName||\"\").toLowerCase();if(!(\"input\"===t||\"textarea\"===t||\"select\"===t||document.activeElement&&document.activeElement.isContentEditable)){e.preventDefault();var n=L();n&&(n.paused?y(n):n.pause())}}},!0),window.addEventListener(\"message\",function(e){var t=e.data;if(t&&\"webtv:command\"===t.source){var n=t.method,r=t.args||[],o=t.id;\"function\"==typeof u[n]&&Promise.resolve(u[n].apply(u,r)).then(function(t){var r={source:\"webtv:response\",method:n,id:o,result:t};try{e.source&&e.source.postMessage(r,\"*\")}catch(e){}try{window.WebViewBridge&&window.WebViewBridge.postMessage&&window.WebViewBridge.postMessage(JSON.stringify(r))}catch(e){}})}}),window.addEventListener(\"beforeunload\",S),window.addEventListener(\"pagehide\",S),\"loading\"===document.readyState?document.addEventListener(\"DOMContentLoaded\",B):B()}function l(){try{for(var e=document.querySelectorAll(t),n=0;n<e.length;n++){var r=e[n];if(r&&r.parentNode)if(r.setAttribute(\"aria-hidden\",\"true\"),\"vipModal\"===r.id||r.classList&&r.classList.contains(\"vip-modal-overlay\"))try{r.parentNode.removeChild(r)}catch(e){}else r.style.setProperty(\"display\",\"none\",\"important\"),r.style.setProperty(\"visibility\",\"hidden\",\"important\"),r.style.setProperty(\"pointer-events\",\"none\",\"important\")}}catch(e){}}function s(){!function(){try{if(document.getElementById(\"webtv-banner-style\"))return;var e=document.createElement(\"style\");e.id=\"webtv-banner-style\",e.textContent=n,(document.head||document.getElementsByTagName(\"head\")[0]||document.documentElement).appendChild(e)}catch(e){}}(),l();try{var e=!1;new MutationObserver(function(){e||(e=!0,setTimeout(function(){e=!1,l()},50))}).observe(document.documentElement,{childList:!0,subtree:!0})}catch(e){}}function v(){var e=\"\";try{e=(new URLSearchParams(location.search).get(\"canal\")||\"\").toLowerCase()}catch(e){}try{var t=location.pathname.split(\"/\").filter(Boolean),n=(t[t.length-1]||\"\").toLowerCase();return!n||\"e\"===n||\"index.php\"===n||/\\.php$/i.test(n)?e:n}catch(t){return e}}function m(e){if(!e)return null;if(\"[object Array]\"===Object.prototype.toString.call(e)){for(var t=0;t<e.length;t++){var n=m(e[t]);if(n)return n}return null}if(\"object\"==typeof e)return m(e.src)||m(e.url)||m(e.source);var r=String(e).replace(/&amp;/g,\"&\").trim();if(!/^https?:\\/\\//i.test(r)){if(-1===r.indexOf(\".m3u8\"))return null;try{r=new URL(r,location.href).href}catch(e){return null}}var o=r.match(/(https?:\\/\\/[^\\s'\"<>]+?\\.m3u8(?:\\?[^\\s'\"<>]*)?)/i);return o?function(e){var t=String(e||\"\").replace(/\\\\\\//g,\"/\").trim();if(!/^https?:\\/\\//i.test(t))return null;if(/\\/index\\.m3u8(\\?|$)/i.test(t))return t;var n=t.match(/^(https?:\\/\\/[^\\s'\"<>]+?\\/)(?:tracks-[^/]+\\/)?(?:mono[^/]*\\.m3u8|tracks-[^/]+\\.m3u8)(?:\\?.*)?$/i);return n?n[1]+\"index.m3u8\":t}(o[1]):null}function w(e){var t=Date.now()+3e4;!function n(){var r=function(){var e=window.vipPlayer;try{if(e&&e.options&&e.options.source){var t=m(e.options.source);if(t)return[\"vipPlayer.options.source\",t]}}catch(e){}try{var n=e&&e.core&&e.core.getCurrentPlayback?e.core.getCurrentPlayback():null,r=n&&(n._hls||n.hls);if(r){var o=m(r.url);if(!o&&r.levels&&r.levels.length&&(o=m(r.levels[0].url)),!o&&r._url&&(o=m(r._url)),o)return[\"hls.url\",o]}if(n){var i=m(n._url)||m(n.options&&n.options.src);if(i)return[\"playback\",i]}}catch(e){}try{var a=window.vipCdnHost||e&&e.options&&(e.options.cdnHost||e.options.host),d=v();if(a&&d){var u=String(a).replace(/^https?:\\/\\//i,\"\").replace(/\\/+$/,\"\");return[\"vipCdnHost\",location.protocol+\"//\"+u+\"/\"+d+\"/index.m3u8\"]}}catch(e){}try{for(var c=performance.getEntriesByType?performance.getEntriesByType(\"resource\"):[],l=null,s=c.length-1;s>=0;s--){var w=m(c[s].name);if(w){if(/\\/index\\.m3u8(\\?|$)/i.test(w))return[\"performance\",w];l||(l=w)}}if(l)return[\"performance-media\",l]}catch(e){}try{var p=m(new URLSearchParams(location.search).get(\"src\"));if(p)return[\"query-src\",p]}catch(e){}try{var f=document.querySelector(\"video\");if(f){var y=m(f.currentSrc||f.src);if(y)return[\"video.src\",y]}}catch(e){}try{for(var h=document.querySelectorAll(\"script\"),b=0;b<h.length;b++){var g=h[b].textContent||\"\";if(-1!==g.indexOf(\".m3u8\")&&-1===g.indexOf(\"__webtv_embedcanais_simple\")){var _=m(g);if(_)return[\"inline-script\",_]}}}catch(e){}return null}();r?e(r[1],r[0]):Date.now()>=t?e(null,null):setTimeout(n,250)}()}function p(){!function(){try{var e=v();e&&sessionStorage.setItem(\"vip_embed_recovery_page_\"+e,String(Date.now()+864e5))}catch(e){}try{if(!window.__webtv_storage_guard){window.__webtv_storage_guard=!0;var t=Storage.prototype.getItem;Storage.prototype.getItem=function(e){return\"string\"==typeof e&&0===e.indexOf(\"vip_embed_recovery_page_\")?String(Date.now()+864e5):t.apply(this,arguments)}}}catch(e){}}();try{for(var e=document.querySelectorAll(\"video, audio\"),t=0;t<e.length;t++)try{e[t].pause(),e[t].removeAttribute(\"src\"),e[t].load()}catch(e){}}catch(e){}try{window.vipP2PEngine&&\"function\"==typeof window.vipP2PEngine.destroy&&window.vipP2PEngine.destroy()}catch(e){}try{window.vipPlayer&&\"function\"==typeof window.vipPlayer.destroy&&window.vipPlayer.destroy()}catch(e){}try{window.vipPlayer&&(window.vipPlayer.load=function(){return this},window.vipPlayer.play=function(){return this},window.vipPlayer.pause=function(){return this})}catch(e){}try{window.vipStreamRecovery&&(window.vipStreamRecovery.reconnect=function(){})}catch(e){}}function f(){var t=v();document.documentElement.innerHTML='<head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,maximum-scale=1\"><title>'+(t?\"WebTV — \"+t:\"WebTV\")+\"</title><style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}body{font-family:Arial,Helvetica,sans-serif}#webtv-stage{position:fixed;top:0;left:0;right:0;bottom:0;background:#000}#\"+e+\"{width:100%;height:100%;object-fit:contain;background:#000;outline:none}#webtv-status{position:fixed;left:10px;bottom:10px;z-index:20;color:#0f0;background:rgba(0,0,0,.65);font:11px/1.4 monospace;padding:4px 8px;border-radius:4px;pointer-events:none;max-width:80vw}#webtv-tap{position:fixed;top:0;left:0;right:0;bottom:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.72);cursor:pointer}#webtv-tap button{background:#00c853;color:#000;border:0;border-radius:6px;padding:14px 26px;font:bold 16px Arial;cursor:pointer}#webtv-error{position:fixed;top:0;left:0;right:0;bottom:0;z-index:40;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(0,0,0,.92);color:#fff;text-align:center;padding:20px}#webtv-error-msg{font:14px/1.5 Arial;color:#f88;margin-bottom:16px;max-width:90vw}#webtv-error button{background:#00c853;color:#000;border:0;border-radius:6px;padding:10px 22px;font:bold 14px Arial;cursor:pointer}\"+n+'</style></head><body><div id=\"webtv-stage\"><video id=\"'+e+'\" controls autoplay playsinline preload=\"auto\"></video></div><div id=\"webtv-status\"></div><div id=\"webtv-tap\"><button type=\"button\">Toque para iniciar</button></div><div id=\"webtv-error\"><div id=\"webtv-error-msg\"></div><button type=\"button\" id=\"webtv-retry\">Tentar novamente</button></div></body>';var o=document.getElementById(e),i=document.getElementById(\"webtv-tap\"),a=document.getElementById(\"webtv-retry\");i&&i.addEventListener(\"click\",function(){y(o),b()}),a&&a.addEventListener(\"click\",function(){_(),x(r)}),o&&(!function(e){e.addEventListener(\"play\",function(){M(\"player:play\",{currentTime:e.currentTime,duration:e.duration||0,isLive:k(e),source:\"native\"})}),e.addEventListener(\"pause\",function(){M(\"player:pause\",{currentTime:e.currentTime,duration:e.duration||0})}),e.addEventListener(\"ended\",function(){M(\"player:ended\",{currentTime:0})}),e.addEventListener(\"timeupdate\",(t=function(){M(\"player:timeupdate\",{currentTime:e.currentTime,duration:e.duration||0})},n=250,r=0,o=null,function(){var e=Date.now(),i=arguments,a=this;e-r>=n?(r=e,t.apply(a,i)):(clearTimeout(o),o=setTimeout(function(){r=Date.now(),t.apply(a,i)},n-(e-r)))})),e.addEventListener(\"volumechange\",function(){M(\"player:volume:changed\",{volume:e.volume,muted:e.muted})}),e.addEventListener(\"seeked\",function(){M(\"player:seeked\",{currentTime:e.currentTime,duration:e.duration||0})}),e.addEventListener(\"waiting\",function(){E(\"buffering...\")}),e.addEventListener(\"playing\",function(){E(\"LIVE\")}),e.addEventListener(\"error\",function(){M(\"player:error\",{message:e.error?e.error.message:\"media error\"})});var t,n,r,o}(o),o.addEventListener(\"play\",b),o.addEventListener(\"playing\",b))}function y(e){try{sessionStorage.setItem(\"webtv_audio_unlocked\",\"1\")}catch(e){}if(window._webtvAudioUnlocked=!0,e){e.muted=!1,e.volume||(e.volume=1);var t=e.play();t&&t.catch&&t.catch(function(){h()})}}function h(){var e=document.getElementById(\"webtv-tap\");e&&(e.style.display=\"flex\")}function b(){var e=document.getElementById(\"webtv-tap\");e&&(e.style.display=\"none\")}function g(e){var t=document.getElementById(\"webtv-error\"),n=document.getElementById(\"webtv-error-msg\");n&&(n.textContent=e||\"Stream indisponível\"),t&&(t.style.display=\"flex\")}function _(){var e=document.getElementById(\"webtv-error\");e&&(e.style.display=\"none\")}function E(e){var t=document.getElementById(\"webtv-status\");t&&(t.textContent=e||\"\",i&&clearTimeout(i),e&&(i=setTimeout(function(){t.textContent===e&&(t.textContent=\"\")},3500)))}function x(t){if(t){var n=document.getElementById(e);if(n){_(),E(\"conectando...\");try{window.__webtv_hls&&(window.__webtv_hls.destroy(),window.__webtv_hls=null)}catch(e){}!function(e){if(o)e(o);else{if(window.Hls)return o=window.Hls,void e(o);var t=document.createElement(\"script\");t.src=\"https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js\",t.onload=function(){o=window.Hls,e(o)},t.onerror=function(){e(null)},(document.head||document.documentElement).appendChild(t)}}(function(e){if(!e)return g(\"Falha ao carregar Hls.js\"),void M(\"player:error\",{message:\"hls.js load failed\"});if(!e.isSupported())return n.src=t,n.addEventListener(\"loadedmetadata\",function(){var e=n.play();e&&e.catch&&e.catch(h)}),void M(\"player:loaded\",{duration:0,isLive:!0,url:t,source:\"native\"});var r=new e({enableWorker:!0,lowLatencyMode:!1,backBufferLength:30,maxBufferLength:20,maxMaxBufferLength:60,maxBufferSize:3e7,liveSyncDurationCount:3,liveMaxLatencyDurationCount:6,capLevelToPlayerSize:!0,startLevel:-1,fragLoadingMaxRetry:3,levelLoadingMaxRetry:3,manifestLoadingMaxRetry:3,abrEwmaDefaultEstimate:5e6,abrBandwidthFactor:.7,enableSoftwareAES:!1});window.__webtv_hls=r,r.on(e.Events.MANIFEST_PARSED,function(){E(\"LIVE\");var e=n.play();e&&e.catch&&e.catch(h),M(\"player:loaded\",{duration:0,isLive:!0,url:t})}),r.on(e.Events.LEVEL_LOADED,function(e,t){t&&t.details&&t.details.live&&E(\"LIVE\")}),r.on(e.Events.ERROR,function(t,n){if(n&&n.fatal)if(n.type===e.ErrorTypes.NETWORK_ERROR){E(\"reconectando...\");try{r.startLoad()}catch(e){}}else if(n.type===e.ErrorTypes.MEDIA_ERROR){E(\"recuperando vídeo...\");try{r.recoverMediaError()}catch(e){}}else g(\"Stream indisponível (\"+(n.details||n.type)+\")\"),M(\"player:error\",{message:n.details||n.type,code:n.type})}),r.loadSource(t),r.attachMedia(n)})}}else g(\"Stream não encontrado\")}function k(e){return!e.duration||!isFinite(e.duration)}function L(){return document.getElementById(e)}function T(){var e=window.__webtv_hls;if(!e||!e.levels)return[];for(var t=[{index:0,label:\"Auto\",height:0,width:0,bitrate:0}],n=0;n<e.levels.length;n++){var r=e.levels[n],o=r.height||0;t.push({index:n+1,label:o?o+\"p\":Math.round((r.bitrate||0)/1e3)+\"k\",height:o,width:r.width||0,bitrate:r.bitrate||0})}return t}function M(e,t){var n={source:\"webtv\",name:e,payload:t||{},timestamp:Date.now()};try{window.parent&&window.parent!==window&&window.parent.postMessage(n,\"*\")}catch(e){}try{window.dispatchEvent(new CustomEvent(e,{detail:n}))}catch(e){}try{window.dispatchEvent(new CustomEvent(\"webtv:event\",{detail:n}))}catch(e){}try{window.WebViewBridge&&window.WebViewBridge.postMessage&&window.WebViewBridge.postMessage(JSON.stringify(n))}catch(e){}try{window.WebTV&&window.WebTV.events&&window.WebTV.events.emit&&window.WebTV.events.emit(e,n.payload)}catch(e){}}function S(){try{window.__webtv_hls&&(window.__webtv_hls.destroy(),window.__webtv_hls=null)}catch(e){}}function B(){s(),w(function(e,t){e?(r=e,M(\"player:discovered\",{url:e,source:t||\"unknown\"}),p(),f(),x(e)):M(\"player:error\",{message:\"stream not found\"})})}}();",
+      "enabled": true,
+      "domains": [
+        "embedcanaisdetv.xyz",
+        "playerembcanais.com"
+      ],
+      "urls": [
+        "https://embedcanaisdetv.xyz/e/index.php?canal=amazonprimevideo",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=amazonprimevideo02",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=amazonprimevideo03",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=amazonprimevideo04",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=amazonprimevideo05",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=bandsp",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=cartoonito",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=cartoonnetwork",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=casadopatrao01",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=casadopatrao02",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=casadopatrao03",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=casadopatrao04",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=casadopatrao05",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=casadopatrao06",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=casadopatrao07",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=casadopatrao08",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=dazn",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=espn",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=espn2",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=espn3",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=espn4",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=espn5",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=espn6",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=globosp",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=history",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=history2",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=paramountplus",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=paramountplus02",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=premiere2",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=premiere3",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=premiere4",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=premiere5",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=premiere6",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=premiere7",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=premiere8",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=premiereclubes",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=recordsp",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=sbtsp",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=sportv",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=sportv2",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=sportv3",
+        "https://embedcanaisdetv.xyz/e/index.php?canal=tooncast"
+      ],
+      "channelIds": [
+        "1779525189328",
+        "1779744490522",
+        "1779788157811",
+        "1779788237577",
+        "1779791685935",
+        "1779791662505",
+        "1779791652731",
+        "1779791641196",
+        "1779791631956",
+        "1779791617535",
+        "1779791575878",
+        "1779791536657",
+        "1779792987293",
+        "1779793015173",
+        "1779793025784",
+        "1779792120900",
+        "1779792305234",
+        "1779792399187",
+        "1779792437376",
+        "1779792449020",
+        "1779792460208",
+        "1779792471035",
+        "1779792539269",
+        "1779792567878",
+        "1779792705486",
+        "1779792731899",
+        "1779792783378",
+        "1779792794432",
+        "1779792900363",
+        "1779834551709",
+        "1779834577918",
+        "1781504666377",
+        "1781504708843",
+        "1779834673143",
+        "1779835103863",
+        "1779835145011",
+        "1781504803135",
+        "1781504887615",
+        "1781503568230",
+        "1781503600381",
+        "1781503636007",
+        "1781503672483",
+        "1781504011269",
+        "1781504176948",
+        "1781503724990",
+        "1781503824512",
+        "1781503851419",
+        "1781503883007",
+        "1781503910674",
+        "1781503931090",
+        "1781503957431",
+        "1781503984137",
+        "1781504052698",
+        "1781504083688",
+        "1781504228989",
+        "1781504253755",
+        "1781504362676",
+        "1781504390820",
+        "1781504442193",
+        "1781504465358",
+        "1781504486239",
+        "1781504507448",
+        "1781504529325",
+        "1781504551707",
+        "1781505578870",
+        "1781505610239",
+        "1781505633297",
+        "1781505651107",
+        "1781505668084",
+        "1793575801123"
+      ],
+      "id": "1781462389070",
+      "createdAt": 1781462389070,
+      "updatedAt": 1792454128302
+    }
+  ]
+}

@@ -43,7 +43,7 @@ const html = renderToStaticMarkup(React.createElement(CatalogSkeleton))
 test('catalog skeleton: anuncia o carregamento sem expor o placeholder visual', () => {
   assert.match(html, /role="status"/)
   assert.match(html, /aria-live="polite"/)
-  assert.match(html, /Carregando catalogo\.\.\./)
+  assert.match(html, /Carregando canais\.\.\./)
   assert.match(html, /class="catalog-skeleton-visual" aria-hidden="true"/)
 })
 
