@@ -32,12 +32,18 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import android.graphics.Color
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
 import android.widget.TextView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.webtv.pair.PairJson
+import com.webtv.pair.PairRuntime
+import com.webtv.pair.PairService
+import com.webtv.pair.SharedPrefsPairStore
+import org.json.JSONArray
 import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
@@ -87,7 +93,13 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val FILE_CHOOSER_RESULT_CODE = 1001
-        private const val START_URL = "https://hellfiveosborn.github.io/WebTV"
+        /*
+         * A v2 e o app: ela e publicada em /WebTV/v2/ (ver
+         * `frontend-v2/vite.config.ts`, `base`). A v1 segue no ar para
+         * a web, mas o app carrega a v2 - que e onde estao o mosaico, o
+         * pareamento de dispositivos e a navegacao por D-pad.
+         */
+        private const val START_URL = "https://hellfiveosborn.github.io/WebTV/v2/"
         private const val ASSET_DOMAIN = "appassets.androidplatform.net"
         private const val LRU_CAPACITY = 50
 
@@ -136,6 +148,24 @@ class MainActivity : AppCompatActivity() {
         } else {
             webView.loadUrl(START_URL)
         }
+
+        /*
+         * Pareamento: o servico (beacon + HTTP) sobe AGORA e continua
+         * depois que esta Activity morrer - e o que permite receber um
+         * canal de outro aparelho com o app fechado.
+         */
+        startPairing()
+        consumePendingPairPlay()
+    }
+
+    /**
+     * A Activity ja existia e o servico a trouxe para frente (play
+     * recebido com o app fechado, ou a Activity apenas escondida).
+     */
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumePendingPairPlay()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -174,6 +204,9 @@ class MainActivity : AppCompatActivity() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
                 if (url == null) return
+                // Pagina nova = barramento novo: os eventos de
+                // pareamento voltam a esperar os listeners.
+                pairPageReady = false
                 val host = hostOfUrl(url) ?: return
                 if (RDCANAIS_PARENT_HOSTS.contains(host)) {
                     // Registra antes do iframe do player começar a carregar.
@@ -509,6 +542,28 @@ class MainActivity : AppCompatActivity() {
         webView.resumeTimers()
         hideSystemBars()
         startRamMonitor()
+        // O servico de pareamento sobe com a activity VISIVEL: criado
+        // no onCreate, o Android 12+ pode recusar (o app ainda nao
+        // conta como "em foreground" para o sistema).
+        ensurePairService()
+    }
+
+    /**
+     * Garante o servidor de pareamento no ar.
+     *
+     * Tenta agora e, se o sistema recusar (MIUI/Xiaomi costuma), mais
+     *uma vez daqui a 2s - quando a activity ja esta totalmente
+     * visivel e interativa.
+     */
+    private fun ensurePairService() {
+        if (PairRuntime.server?.isRunning() == true) return
+        PairService.start(this)
+        if (PairRuntime.server?.isRunning() == true) return
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (isFinishing || isDestroyed) return@postDelayed
+            if (PairRuntime.server?.isRunning() == true) return@postDelayed
+            PairService.start(this)
+        }, 2000)
     }
 
     override fun onPause() {
@@ -521,6 +576,11 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         stopRamMonitor()
         removeDocumentStartScripts()
+        // O servico de pareamento continua (ele e independente da tela);
+        // sai apenas quem aponta os eventos para esta Activity.
+        if (PairRuntime.events === pairEvents) {
+            PairRuntime.events = null
+        }
         try {
             webView.stopLoading()
             (webView.parent as? ViewGroup)?.removeView(webView)
@@ -539,8 +599,7 @@ class MainActivity : AppCompatActivity() {
         currentPageUrl = null
         pendingScriptInjection = null
         preloadedScriptsPayload = null
-        activeChannelId = null
-        activeChannelName = null
+        clearActiveChannel()
         closedChannelPayload = null
         assetLoader = null
         pendingMicPermissionRequest = null
@@ -615,8 +674,7 @@ class MainActivity : AppCompatActivity() {
                 })();
             """.trimIndent()
             webView.evaluateJavascript(script, null)
-            activeChannelId = null
-            activeChannelName = null
+            clearActiveChannel()
             scriptInjector?.injectedScriptIds?.clear()
 
             if (!isOnGrid) {
@@ -820,8 +878,7 @@ window.WebTV.events.on('scripts:preloaded', (event) => {
         closedChannelPayload = null
 
         pendingScriptInjection = null
-        activeChannelId = null
-        activeChannelName = null
+        clearActiveChannel()
         listenerGuardInstalled = false
         scriptInjector?.clearInjectedScripts()
         preloadedScriptsPayload = null
@@ -835,6 +892,178 @@ window.WebTV.events.on('scripts:preloaded', (event) => {
         }
     }
 
+    /* ------------------------------------------------------------------ *
+     * Pareamento de dispositivos
+     * ------------------------------------------------------------------ */
+
+    /** Estado de emparelhamento (eventos apontam para esta Activity). */
+    private val pairEvents: PairRuntime.Events = PairRuntime.Events(
+        onDevices = { runOnUiThread { emitPairDevices() } },
+        onIdentity = { runOnUiThread { emitPairIdentity() } },
+        onPlay = { from, channel ->
+            runOnUiThread {
+                if (onFrontendPage()) {
+                    // A grade da v2 esta no WebView: entrega nela. Se
+                    // a pagina ainda esta carregando, o `emitPairPlay`
+                    // guarda o pedido e o `onListenersReady` entrega.
+                    emitPairPlay(from, channel)
+                    return@runOnUiThread
+                }
+
+                /*
+                 * FORA da grade: a WebView esta em outra pagina (a do
+                 * canal).
+                 *
+                 * ATENCAO para a armadilha que fazia o segundo
+                 * "transmitir para" falhar: o guard de eventos
+                 * (`injectEventListenerGuard`) instala os listeners
+                 * TAMBEM na pagina externa do canal - `pairPageReady`
+                 * fica `true` ali. O evento emitido nessa pagina nao
+                 * tem quem escute (quem assina `pair:play` e a grade
+                 * da v2), e o pedido se perdia em silencio.
+                 *
+                 * Guarda o pedido e traz a grade de volta: quando os
+                 * listeners sobem na pagina CERTA, o play pendente e
+                 * entregue e o canal NOVO abre.
+                 */
+                PairRuntime.pendingPlay = Pair(from, channel)
+
+                // `currentPageUrl` null = a grade ainda esta
+                // carregando: nao ha para onde voltar, so esperar.
+                if (currentPageUrl != null) {
+                    navigateHomeForPairPlay()
+                }
+            }
+        },
+        onError = { message -> runOnUiThread { emitPairError(message) } },
+    )
+
+    /**
+     * true quando a WebView esta na pagina da v2 (a grade).
+     *
+     * ## Por que a URL e nao `pairPageReady`
+     *
+     * `pairPageReady` so diz que ALGUEM instalou os listeners do
+     * barramento - e o guard de eventos faz isso na pagina do canal
+     * tambem (e assim o app injeta scripts e escuta o `player:closed`
+     * lah). Na pagina do canal nao existe ninguem para ouvir
+     * `pair:play`: quem assina esse evento e a grade da v2.
+     *
+     * A URL e a unica verdade. A mesma regra ja manda no "Back"
+     * (`onGrid`) e no `navigated:home`.
+     */
+    private fun onFrontendPage(): Boolean {
+        val url = currentPageUrl ?: return false
+        return url.startsWith(START_URL)
+    }
+
+    /** true quando a pagina ja instalou os listeners do barramento. */
+    @Volatile private var pairPageReady: Boolean = false
+
+    private fun startPairing() {
+        PairRuntime.events = pairEvents
+        PairService.start(this)
+        WebTVLog.d("Pair", "Servico de pareamento iniciado com a Activity")
+    }
+
+    /** Pagina pronta: identidade, lista e (se houve) o play pendente. */
+    fun handlePairListenersReady() {
+        pairPageReady = true
+        emitPairIdentity()
+        emitPairDevices()
+        // Na pagina do canal nao ha quem escute `pair:play` - o
+        // `consumePendingPairPlay` so entrega na grade (URL da v2).
+        consumePendingPairPlay()
+    }
+
+    /**
+     * Consome um play que chegou com a pagina fechada/carregando.
+     *
+     * ## So na pagina certa
+     *
+     * O `onListenersReady` tambem dispara na pagina do canal (o guard
+     * de eventos roda lah). Entregar `pair:play` ali seria perder o
+     * pedido: quem escuta esse evento e a grade. Por isso a entrega
+     * espera a URL da v2 (ver `onFrontendPage`) - enquanto o pedido
+     * fica guardado em `PairRuntime.pendingPlay`.
+     */
+    private fun consumePendingPairPlay() {
+        if (!onFrontendPage()) return
+        val pending = PairRuntime.pendingPlay ?: return
+        PairRuntime.pendingPlay = null
+        if (!pairPageReady) {
+            // A pagina ainda nao esta pronta: devolve a fila.
+            PairRuntime.pendingPlay = pending
+            return
+        }
+        emitPairPlay(pending.first, pending.second)
+    }
+
+    /** Empurra a lista de pareados para a pagina. */
+    fun emitPairDevices() {
+        if (!pairPageReady) return
+        val devices = PairRuntime.server?.devicesPayload() ?: JSONArray()
+        evalPairEvent("pair:devices", JSONObject().put("devices", devices))
+    }
+
+    fun emitPairIdentity() {
+        if (!pairPageReady) return
+        val store = SharedPrefsPairStore(this)
+        evalPairEvent(
+            "pair:identity",
+            PairJson.identity(store.ownCode, store.ownName),
+        )
+    }
+
+    fun emitPairPlay(from: org.json.JSONObject, channel: org.json.JSONObject) {
+        if (!pairPageReady) {
+            PairRuntime.pendingPlay = Pair(from, channel)
+            return
+        }
+        evalPairEvent("pair:play", JSONObject().put("from", from).put("channel", channel))
+    }
+
+    /**
+     * Volta para a grade por causa de um "transmitir para" recebido.
+     *
+     * O destino estava num canal: a v2 nao esta no WebView, e o
+     * `pair:play` so existe nela. A carga da grade faz os listeners
+     * subirem de novo - e o play pendente (guardado pelo `onPlay`) e
+     * entregue nesse momento, abrindo o canal novo.
+     *
+     * Nao passa pelo `playCloseAndNavigate` (que emite eventos de
+     * fechamento e segura um flag): aqui nao ha pagina da v2 para
+     * ouvir o fechamento, e o caminho precisa ser o mais curto.
+     */
+    private fun navigateHomeForPairPlay() {
+        WebTVLog.d("Pair", "Play com canal aberto: voltando para a grade")
+        clearActiveChannel()
+        webView.loadUrl(START_URL)
+    }
+
+    fun emitPairError(message: String) {
+        if (!pairPageReady) return
+        evalPairEvent("pair:error", JSONObject().put("message", message))
+    }
+
+    /**
+     * Emite um evento de pareamento no barramento da pagina.
+     *
+     * O caminho e o MESMO dos outros eventos Kotlin -> JS:
+     * `window.WebTV.events.emit(tipo, payload)`.
+     */
+    private fun evalPairEvent(type: String, payload: JSONObject) {
+        runCatching {
+            val script = (
+                "(function(){try{" +
+                    "window.WebTV&&window.WebTV.events&&" +
+                    "window.WebTV.events.emit('$type', $payload)" +
+                    "}catch(e){}})();"
+                )
+            webView.evaluateJavascript(script, null)
+        }
+    }
+
     fun clearInjectedScriptsCache() {
         scriptInjector?.clearInjectedScripts()
         removeDocumentStartScripts()
@@ -845,6 +1074,23 @@ window.WebTV.events.on('scripts:preloaded', (event) => {
     fun setCurrentChannel(channelId: String, channelName: String) {
         activeChannelId = channelId
         activeChannelName = channelName
+        // O beacon de pareamento anuncia o canal aberto: os outros
+        // aparelhos mostram "assistindo X" na lista de destinos.
+        PairRuntime.currentChannel = channelName
+    }
+
+    /**
+     * Canal ativo -> nada, nos DOIS lugares que importam.
+     *
+     * O campo da tela (`activeChannelId/Name`, que manda na injecao de
+     * scripts) e o do pareamento (`PairRuntime.currentChannel`, que vai
+     * no beacon) precisam fechar juntos: um canal que acabou de fechar
+     * e ainda aparece no beacon dos outros e informacao velha.
+     */
+    private fun clearActiveChannel() {
+        activeChannelId = null
+        activeChannelName = null
+        PairRuntime.currentChannel = null
     }
 
     fun handlePlayerClosed(channelId: String, channelName: String) {
@@ -860,8 +1106,7 @@ window.WebTV.events.on('scripts:preloaded', (event) => {
 
         closedChannelPayload = payload
 
-        activeChannelId = null
-        activeChannelName = null
+        clearActiveChannel()
 
         playCloseAndNavigate()
     }
@@ -879,8 +1124,7 @@ window.WebTV.events.on('scripts:preloaded', (event) => {
 
         closedChannelPayload = payload
 
-        activeChannelId = null
-        activeChannelName = null
+        clearActiveChannel()
 
         playCloseAndNavigate()
     }

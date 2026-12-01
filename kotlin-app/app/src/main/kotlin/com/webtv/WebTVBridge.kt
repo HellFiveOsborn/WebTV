@@ -1,6 +1,12 @@
 package com.webtv
 
 import android.webkit.JavascriptInterface
+import com.webtv.pair.DeviceEntry
+import com.webtv.pair.PairJson
+import com.webtv.pair.PairRuntime
+import com.webtv.pair.PairService
+import com.webtv.pair.SharedPrefsPairStore
+import org.json.JSONArray
 import org.json.JSONObject
 
 class WebTVBridge(private val activity: MainActivity) {
@@ -23,6 +29,9 @@ class WebTVBridge(private val activity: MainActivity) {
     fun onListenersReady() {
         activity.runOnUiThread {
             WebTVLog.d("Bridge", "Event listeners injected and ready")
+            // Pagina pronta: o pareamento entrega a identidade e a
+            // lista (e o play que chegou com o app fechado).
+            activity.handlePairListenersReady()
         }
     }
 
@@ -231,4 +240,125 @@ class WebTVBridge(private val activity: MainActivity) {
             }
         }
     }
+
+    /* ------------------------------------------------------------------ *
+     * Pareamento de dispositivos (comunicacao LAN).
+     *
+     * Diferente dos `onXxx` acima (eventos do barramento), estes sao
+     * PERGUNTAS: o JavaScript chama e recebe JSON na hora. Rodam em
+     * thread de background (a do JavaScript) - o que permite esperar
+     * a rede sem travar a interface.
+     *
+     * A logica que os consome esta no frontend (`lib/pairing.ts`).
+     * ------------------------------------------------------------------ */
+
+    /** `{code, name}` deste dispositivo. */
+    @JavascriptInterface
+    fun pairGetCode(): String = pairCall {
+        val store = SharedPrefsPairStore(activity)
+        PairJson.identity(store.ownCode, store.ownName).toString()
+    }
+
+    /**
+     * Lista de pareados, ja com `online` (presenca).
+     *
+     * Sem o servico no ar a lista sai da store, com `online: false` -
+     * a presenca e informacao do servidor, nao do armazenamento.
+     */
+    @JavascriptInterface
+    fun pairGetDevices(): String = pairCall {
+        val server = PairRuntime.server
+        if (server != null) {
+            server.devicesPayload().toString()
+        } else {
+            val store = SharedPrefsPairStore(activity)
+            val entries = store.peers.map { (code, name) ->
+                DeviceEntry(code = code, name = name, online = false)
+            }
+            PairJson.devices(entries).toString()
+        }
+    }
+
+    /**
+     * Pareia com o codigo digitado.
+     *
+     * Sem servidor no ar, inicia o servico e explica o que houve: a
+     * proxima tentativa (um toque) ja encontra o servidor de pe.
+     */
+    @JavascriptInterface
+    fun pairConnect(code: String): String = pairCall {
+        val normalized = normalizeCode(code)
+        if (normalized.length != 6) {
+            return@pairCall PairJson.error("O código tem 6 dígitos.").toString()
+        }
+
+        val server = PairRuntime.server
+        if (server == null) {
+            PairService.start(activity)
+            return@pairCall PairJson.error(
+                "O servidor de pareamento está iniciando. Toque em Parear novamente.",
+            ).toString()
+        }
+
+        if (normalized == SharedPrefsPairStore(activity).ownCode) {
+            return@pairCall PairJson.error("Esse é o código deste dispositivo.").toString()
+        }
+
+        val (result, _) = server.connectByCode(normalized)
+        result.toString()
+    }
+
+    /** Remove um pareado (so deste lado - o outro lado se souber). */
+    @JavascriptInterface
+    fun pairRemove(code: String): String = pairCall {
+        val normalized = normalizeCode(code)
+        val store = SharedPrefsPairStore(activity)
+        store.removePeer(normalized)
+        PairRuntime.server?.notifyDevices()
+        val server = PairRuntime.server
+        if (server != null) {
+            PairJson.ok(server.devicesPayload()).toString()
+        } else {
+            val entries = store.peers.map { (code, name) ->
+                DeviceEntry(code = code, name = name, online = false)
+            }
+            PairJson.ok(PairJson.devices(entries)).toString()
+        }
+    }
+
+    /**
+     * Transmite um canal para o destino.
+     *
+     * @param channelJson canal (id/name/url/type)
+     */
+    @JavascriptInterface
+    fun pairTransmit(code: String, channelJson: String): String = pairCall {
+        val normalized = normalizeCode(code)
+        val channel = runCatching { JSONObject(channelJson) }.getOrNull()
+            ?: return@pairCall PairJson.error("Canal inválido.").toString()
+
+        val server = PairRuntime.server
+        if (server == null) {
+            PairService.start(activity)
+            return@pairCall PairJson.error(
+                "O servidor de pareamento está iniciando. Tente novamente.",
+            ).toString()
+        }
+
+        val result = server.transmit(normalized, channel)
+        result.toString()
+    }
+
+    /** Codigo -> digitos (a defesa precisa existir dos dois lados). */
+    private fun normalizeCode(raw: String): String =
+        raw.filter { it.isDigit() }
+
+    /** Nenhum metodo de pareamento pode derrubar a pagina com excecao. */
+    private fun pairCall(block: () -> String): String =
+        try {
+            block()
+        } catch (e: Exception) {
+            WebTVLog.e("Pair", "Falha no bridge: ${e.message}", e)
+            PairJson.error("Falha no app: ${e.message}").toString()
+        }
 }

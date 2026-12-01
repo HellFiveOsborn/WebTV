@@ -10,18 +10,36 @@ import {
 import { CacheStatus } from './lib/catalogCache'
 import { loadInitialCatalog, revalidateCatalog } from './lib/catalogLoader'
 import { clearApiUrl, resolveChannelsUrl, writeApiUrl } from './lib/apiUrl'
-import { EmbedcanaisCatalog } from './lib/parseEmbedcanais'
+import { EmbedcanaisCatalog, EmbedcanaisChannel } from './lib/parseEmbedcanais'
 import { Theme, readTheme, writeTheme } from './lib/theme'
 import { readPreviewEnabled, writePreviewEnabled } from './lib/previewSettings'
 import { UsageMap, readUsage, recordOpen } from './lib/usage'
 import { RankedChannel, rankChannels } from './lib/ranking'
 import { eventBus } from './lib/events'
+import {
+  PairChannelPayload,
+  PairedDevice,
+  PairIdentity,
+  connectByCode,
+  disconnectByCode,
+  parseDevices,
+  pairSupported,
+  readDevices,
+  readIdentity,
+  transmitTo,
+} from './lib/pairing'
 import { useBridgeIntegration } from './lib/useBridge'
+import {
+  channelFromPair,
+  channelKeyOf,
+  pairChannelOf,
+} from './lib/channelSession'
 import { Header } from './components/Header'
 import { TopRow } from './components/TopRow'
 import { Row } from './components/Row'
 import { ChannelCard } from './components/ChannelCard'
 import { SettingsPanel } from './components/SettingsPanel'
+import { TransmitMenu } from './components/TransmitMenu'
 import { ApiFallbackScreen } from './components/ApiFallbackScreen'
 import { StatusToast } from './components/StatusToast'
 import { CatalogSkeleton } from './components/CatalogSkeleton'
@@ -74,6 +92,40 @@ function AppContent() {
    * `null` enquanto ainda nao foi lida do storage.
    */
   const [apiUrl, setApiUrl] = useState<string | null>(null)
+
+  /* --------------------------------------------------------------- *
+   * Pareamento de dispositivos (comunicacao LAN).
+   *
+   * A identidade e a lista de pareados vem do APP NATIVO (bridge) e
+   * sao empurradas de volta pelos eventos `pair:identity` e
+   * `pair:devices`. Sem app (navegador puro), ficam vazios e a secao
+   * das configuracoes explica o porque.
+   * --------------------------------------------------------------- */
+
+  /** Identidade deste dispositivo (codigo + nome). */
+  const [pairIdentity, setPairIdentity] = useState<PairIdentity | null>(null)
+  /** Dispositivos pareados (com presenca: online/offline). */
+  const [pairDevices, setPairDevices] = useState<PairedDevice[]>([])
+  /** Resultado da ultima acao de pareamento (erro ou sucesso). */
+  const [pairFeedback, setPairFeedback] = useState<string | null>(null)
+  /**
+   * true quando o APP NATIVO com pareamento esta presente.
+   *
+   * E o portao de TODA a interface de pareamento: sem bridge, a secao
+   * Some das configuracoes e o menu "Transmitir para" nao abre no
+   * card. Antes a secao aparecia sempre, explicando que "so funciona
+   * no app" - uma funcao que na pagina NAO existe nao e explicacao, e
+   * ruido. (O bridge e injetado no document-start: a resposta nao
+   * muda depois do carregamento, uma leitura basta.)
+   */
+  const [pairAvailable] = useState(() => pairSupported())
+  /** Card que abriu o menu "Transmitir para" (null = fechado). */
+  const [transmitTarget, setTransmitTarget] = useState<{
+    channel: PairChannelPayload
+    anchor: HTMLElement
+  } | null>(null)
+  /** Aviso do canal recebido de outro dispositivo. */
+  const [receivedFrom, setReceivedFrom] = useState<string | null>(null)
 
   // Carrega preferencias e historico do storage unificado (assincrono).
   useEffect(() => {
@@ -218,6 +270,154 @@ function AppContent() {
       categories: catalog?.categories.length ?? 0,
       onOpen: handleChannelOpen,
     })
+
+  /* --------------------------------------------------------------- *
+   * Pareamento: le o estado do app nativo e assina os eventos dele.
+   *
+   * O nativo e a fonte da verdade (o codigo e os pares precisam
+   * sobreviver ao app fechado - o servico em segundo plano e quem
+   * mantem a lista). Aqui so sincroniza a tela.
+   * --------------------------------------------------------------- */
+
+  useEffect(() => {
+    void readIdentity().then(setPairIdentity)
+    void readDevices().then(setPairDevices)
+  }, [])
+
+  useEffect(() => {
+    // Lista de pareados mudou (pareou, removeu, presenca): o parser
+    // é o mesmo do bridge - a defesa funciona nos dois caminhos.
+    const offDevices = eventBus.on('pair:devices', ({ devices }) => {
+      setPairDevices(parseDevices(JSON.stringify(devices ?? [])))
+    })
+    const offIdentity = eventBus.on('pair:identity', identity => {
+      setPairIdentity(identity)
+    })
+    const offError = eventBus.on('pair:error', ({ message }) => {
+      setPairFeedback(message)
+    })
+    return () => {
+      offDevices()
+      offIdentity()
+      offError()
+    }
+  }, [])
+
+  /**
+   * Chegou um "transmitir para" de outro dispositivo.
+   *
+   * O app nativo ja trouxe o app para frente (e o tocou se estava
+   * fechado). Aqui o canal ABRE.
+   *
+   * ## A URL e que abre - o id nao
+   *
+   * Os aparelhos nao compartilham catalogo: um pode estar apontado
+   * para `/channels`, outro para `/v2/channels` (ou `/v3/channels`) -
+   * os ids vem de sites diferentes e nao significam nada entre si. O
+   * endereco do player, sim: abre em qualquer um.
+   *
+   * Por isso a procura no catalogo local e pela URL primeiro. Quando
+   * acha, usa a entrada local (mesmo caminho do clique no card).
+   * Quando NAO acha (canal de outro catalogo), abre o endereco
+   * recebido com os MESMOS eventos de um canal local - sem o
+   * `scripts:loaded`/`channel:clicked` o Kotlin nao indexa script e o
+   * usuario ficaria preso no canal.
+   */
+  useEffect(
+    () =>
+      eventBus.on('pair:play', ({ from, channel }) => {
+        // 1) URL recebida: o que abre em qualquer aparelho.
+        const known =
+          (channel.url
+            ? catalog?.channels.find(ch => ch.href === channel.url)
+            : undefined) ??
+          // Ajuda: mesmo canal no catalogo local, por id.
+          catalog?.channels.find(ch => String(ch.id) === String(channel.id)) ??
+          catalog?.channels.find(ch => channelKeyOf(ch) === channel.id) ??
+          null
+
+        if (known) {
+          openChannel(known)
+          window.open(known.href, '_blank')
+          setReceivedFrom(`${from.name} enviou: ${channel.name || known.name}`)
+          return
+        }
+
+        // 2) Canal de outro catalogo: o endereco basta para tocar.
+        const foreign = channelFromPair(channel)
+        if (foreign) {
+          openChannel(foreign)
+          window.open(foreign.href, '_blank')
+          setReceivedFrom(`${from.name} enviou: ${channel.name || foreign.name}`)
+          return
+        }
+
+        // Sem endereco (payload antigo): nao ha o que abrir - e a
+        // mensagem nao pode dizer que o canal chegou.
+        setReceivedFrom(`${from.name} enviou um canal sem endereço.`)
+      }),
+    [catalog, openChannel],
+  )
+
+  /** Pareia pelo codigo digitado nas configuracoes. */
+  const handlePair = useCallback(
+    async (code: string) => {
+      const result = await connectByCode(code, pairIdentity, pairDevices)
+      if (result.ok) {
+        setPairDevices(result.value)
+        setPairFeedback('Dispositivo pareado.')
+      } else {
+        setPairFeedback(result.error)
+      }
+    },
+    [pairIdentity, pairDevices],
+  )
+
+  /** Remove um pareado da lista. */
+  const handlePairRemove = useCallback(async (code: string) => {
+    const result = await disconnectByCode(code)
+    if (result.ok) {
+      setPairDevices(result.value)
+      setPairFeedback('Dispositivo removido.')
+    } else {
+      setPairFeedback(result.error)
+    }
+  }, [])
+
+  /**
+   * Abre o menu "Transmitir para" de um card.
+   *
+   * O canal viaja com a URL (`pairChannelOf`): o destino pode estar
+   * num catalogo diferente, e id de catalogo nao abre canal em lugar
+   * nenhum.
+   */
+  const handleOpenTransmit = useCallback(
+    (channel: EmbedcanaisChannel, anchor: HTMLElement) => {
+      setTransmitTarget({ channel: pairChannelOf(channel), anchor })
+    },
+    [],
+  )
+  /**
+   * Portao do menu de contexto: so existe com o app nativo.
+   *
+   * `undefined` desliga o toque longo e o clique direito do card (nao
+   * ha destino possivel para oferecer) - uma funcao que a pagina nao
+   * tem nao deve aparecer.
+   */
+  const openTransmit = pairAvailable ? handleOpenTransmit : undefined
+
+  /** Envia o canal do menu para o destino escolhido. */
+  const handleTransmit = useCallback(
+    async (device: PairedDevice) => {
+      if (!transmitTarget) return
+      const result = await transmitTo(device, transmitTarget.channel)
+      const name = transmitTarget.channel.name || 'canal'
+      setPairFeedback(
+        result.ok ? `"${name}" enviado para ${device.name}.` : result.error,
+      )
+    },
+    [transmitTarget],
+  )
 
   /*
    * "Back" (Esc / Backspace / BrowserBack / GoBack) fecha o canal aberto.
@@ -397,6 +597,12 @@ function AppContent() {
             currentApiUrl={apiUrl ?? API_URL}
             onSaveApiUrl={handleSaveApiUrl}
             onResetApiUrl={handleResetApiUrl}
+            pairIdentity={pairIdentity}
+            pairDevices={pairDevices}
+            onPair={handlePair}
+            onPairRemove={handlePairRemove}
+            pairFeedback={pairFeedback}
+            pairSupported={pairAvailable}
           />
         }
       />
@@ -417,6 +623,27 @@ function AppContent() {
           />
         )}
 
+        {receivedFrom && (
+          <StatusToast
+            key={receivedFrom}
+            kind="info"
+            message={receivedFrom}
+            durationMs={4000}
+            onDismiss={() => setReceivedFrom(null)}
+          />
+        )}
+
+        {/* Menu de contexto do card: transmitir para outro dispositivo. */}
+        {transmitTarget && (
+          <TransmitMenu
+            channel={transmitTarget.channel}
+            anchor={transmitTarget.anchor}
+            devices={pairDevices}
+            onTransmit={handleTransmit}
+            onClose={() => setTransmitTarget(null)}
+          />
+        )}
+
         {!loading && !state && <p className="status error">Nao foi possivel carregar os canais.</p>}
 
         {/* ---------- HOME ---------- */}
@@ -429,6 +656,7 @@ function AppContent() {
               }
               channels={featured}
               onOpen={openChannel}
+              onTransmit={openTransmit}
               previewEnabled={previewEnabled}
             />
 
@@ -439,6 +667,7 @@ function AppContent() {
                 subtitle={`${row.channels.length} canais`}
                 channels={row.channels}
                 onOpen={openChannel}
+                onTransmit={openTransmit}
                 previewEnabled={previewEnabled}
               />
             ))}
@@ -460,7 +689,12 @@ function AppContent() {
             <ul className="grid" ref={attachGrid}>
               {byCategory.map(ch => (
                 <li key={ch.id || ch.slug}>
-                  <ChannelCard channel={ch} onSelect={openChannel} previewEnabled={previewEnabled} />
+                  <ChannelCard
+                    channel={ch}
+                    onSelect={openChannel}
+                    onTransmit={openTransmit}
+                    previewEnabled={previewEnabled}
+                  />
                 </li>
               ))}
             </ul>
@@ -481,7 +715,12 @@ function AppContent() {
               <ul className="grid" ref={attachGrid}>
                 {byCategory.map(ch => (
                   <li key={ch.id || ch.slug}>
-                    <ChannelCard channel={ch} onSelect={openChannel} previewEnabled={previewEnabled} />
+                    <ChannelCard
+                    channel={ch}
+                    onSelect={openChannel}
+                    onTransmit={openTransmit}
+                    previewEnabled={previewEnabled}
+                  />
                   </li>
                 ))}
               </ul>

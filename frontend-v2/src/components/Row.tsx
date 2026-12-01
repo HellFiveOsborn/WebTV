@@ -12,6 +12,12 @@ interface RowProps {
   subtitle?: string
   /** Chamado quando o usuario abre um canal (registra o uso). */
   onOpen?: (channel: EmbedcanaisChannel) => void
+  /**
+   * Chamado para abrir o menu de contexto do card ("transmitir para"
+   * outro dispositivo). Sem ele, o clique direito/toque longo/Enter
+   * segurado no card nao faz nada.
+   */
+  onTransmit?: (channel: EmbedcanaisChannel, anchor: HTMLElement) => void
   /** Permite desligar as previas sem alterar a navegacao dos cards. */
   previewEnabled?: boolean
 }
@@ -50,7 +56,14 @@ const LOAD_MARGIN = 200
  * recentraliza a janela e devolve `pending` - o motor espera o remount
  * e o foco segue para o item recem-montado.
  */
-export function Row({ title, channels, subtitle, onOpen, previewEnabled = true }: RowProps) {
+export function Row({
+  title,
+  channels,
+  subtitle,
+  onOpen,
+  onTransmit,
+  previewEnabled = true,
+}: RowProps) {
   const trackRef = useRef<HTMLUListElement | null>(null)
   const { setFocus } = useDpad()
   /**
@@ -382,7 +395,12 @@ export function Row({ title, channels, subtitle, onOpen, previewEnabled = true }
               className="row-item"
               data-dpad-index={start + i}
             >
-              <ChannelCard channel={ch} onSelect={onOpen} previewEnabled={previewEnabled} />
+              <ChannelCard
+                channel={ch}
+                onSelect={onOpen}
+                onTransmit={onTransmit}
+                previewEnabled={previewEnabled}
+              />
             </li>
           ))}
 

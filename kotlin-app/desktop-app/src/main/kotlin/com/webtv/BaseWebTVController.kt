@@ -3,6 +3,9 @@ package com.webtv
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
+import com.webtv.pair.DesktopPairBridge
+import com.webtv.pair.PairJson
+import com.webtv.pair.PairRuntime
 
 /**
  * Lógica compartilhada do WebTV, portada de MainActivity.kt (Android).
@@ -64,6 +67,178 @@ abstract class BaseWebTVController(
     @Volatile var closeNavigationScheduled = false
     private var engineCapsLogged = false
 
+    // ---------------------------------------------------------------------
+    // Pareamento (mesmo contrato do app Android)
+    // ---------------------------------------------------------------------
+
+    /** true quando a pagina ja instalou os listeners do barramento. */
+    @Volatile private var pairPageReady: Boolean = false
+
+    /**
+     * Eventos do servidor de pareamento -> pagina.
+     *
+     * O servidor e UNICO (`DesktopPairBridge`): a pagina so precisa
+     * saber quando a lista/presenca mudam e quando chega um "play".
+     */
+    private val pairEvents: com.webtv.pair.PairRuntime.Events =
+        com.webtv.pair.PairRuntime.Events(
+            onDevices = { runOnUiThread { emitPairDevices() } },
+            onIdentity = { runOnUiThread { emitPairIdentity() } },
+            onPlay = { from, channel ->
+                runOnUiThread {
+                    if (onFrontendPage()) {
+                        // A grade da v2 esta no WebView: entrega nela. Se
+                        // a pagina ainda esta carregando, o `emitPairPlay`
+                        // guarda o pedido e o `onListenersReady` entrega.
+                        emitPairPlay(from, channel)
+                        return@runOnUiThread
+                    }
+
+                    /*
+                     * FORA da grade: a WebView esta em outra pagina (a do
+                     * canal).
+                     *
+                     * ATENCAO para a armadilha que fazia o segundo
+                     * "transmitir para" falhar: o guard de eventos
+                     * (`injectEventListenerGuard`) instala os listeners
+                     * TAMBEM na pagina externa do canal - `pairPageReady`
+                     * fica `true` ali. O evento emitido nessa pagina nao
+                     * tem quem escute (quem assina `pair:play` e a grade
+                     * da v2), e o pedido se perdia em silencio.
+                     *
+                     * Guarda o pedido e traz a grade de volta: quando os
+                     * listeners sobem na pagina CERTA, o play pendente e
+                     * entregue e o canal NOVO abre.
+                     */
+                    PairRuntime.pendingPlay = Pair(from, channel)
+
+                    // `currentPageUrl` null = a grade ainda esta
+                    // carregando: nao ha para onde voltar, so esperar.
+                    if (currentPageUrl != null) {
+                        navigateHomeForPairPlay()
+                    }
+                }
+            },
+            onError = { message -> runOnUiThread { emitPairError(message) } },
+        )
+
+    /** Liga os eventos do servidor a este controller (a janela aberta). */
+    fun startPairing() {
+        PairRuntime.events = pairEvents
+        DesktopPairBridge.start()
+    }
+
+    fun stopPairing() {
+        if (PairRuntime.events === pairEvents) {
+            PairRuntime.events = null
+        }
+        DesktopPairBridge.stop()
+    }
+
+    /** Reinicia o estado quando a pagina troca (barramento novo). */
+    fun onPairPageStarted() {
+        pairPageReady = false
+    }
+
+    /**
+     * true quando a WebView esta na pagina da v2 (a grade).
+     *
+     * ## Por que a URL e nao `pairPageReady`
+     *
+     * `pairPageReady` so diz que ALGUEM instalou os listeners do
+     * barramento - e o guard de eventos faz isso na pagina do canal
+     * tambem (e assim o app injeta scripts e escuta o `player:closed`
+     * lah). Na pagina do canal nao existe ninguem para ouvir
+     * `pair:play`: quem assina esse evento e a grade da v2.
+     *
+     * A URL e a unica verdade. A mesma regra ja manda no "Back"
+     * (`onGrid`) e no `navigated:home`.
+     */
+    fun onFrontendPage(): Boolean {
+        val url = currentPageUrl ?: return false
+        return url.startsWith(startUrl)
+    }
+
+    fun emitPairDevices() {
+        if (!pairPageReady) return
+        evalPairEvent("pair:devices", JSONObject().put("devices", DesktopPairBridge.server.devicesPayload()))
+    }
+
+    fun emitPairIdentity() {
+        if (!pairPageReady) return
+        val store = DesktopPairBridge.store
+        evalPairEvent("pair:identity", PairJson.identity(store.ownCode, store.ownName))
+    }
+
+    fun emitPairPlay(from: JSONObject, channel: JSONObject) {
+        if (!pairPageReady) {
+            PairRuntime.pendingPlay = Pair(from, channel)
+            return
+        }
+        evalPairEvent("pair:play", JSONObject().put("from", from).put("channel", channel))
+    }
+
+    /**
+     * Volta para a grade por causa de um "transmitir para" recebido.
+     *
+     * O destino estava num canal: a v2 nao esta no WebView, e o
+     * `pair:play` so existe nela. A carga da grade faz os listeners
+     * subirem de novo - e o play pendente (guardado pelo `onPlay`) e
+     * entregue nesse momento, abrindo o canal novo.
+     *
+     * Nao passa pelo `playCloseAndNavigate` (que emite eventos de
+     * fechamento e segura um flag): aqui nao ha pagina da v2 para
+     * ouvir o fechamento, e o caminho precisa ser o mais curto.
+     */
+    private fun navigateHomeForPairPlay() {
+        WebTVLog.d("Pair", "Play recebido com canal aberto: voltando para a grade")
+        clearActiveChannel()
+        loadUrl(startUrl)
+    }
+
+    /**
+     * Consome um play que chegou com a pagina fechada/carregando.
+     *
+     * ## So na pagina certa
+     *
+     * O `onListenersReady` tambem dispara na pagina do canal (o guard
+     * de eventos roda lah). Entregar `pair:play` ali seria perder o
+     * pedido: quem escuta esse evento e a grade. Por isso a entrega
+     * espera a URL da v2 (ver `onFrontendPage`) - enquanto o pedido
+     * fica guardado em `PairRuntime.pendingPlay`.
+     *
+     * Sem esta chamada no `onListenersReady` o pedido ficaria parado
+     * para sempre no desktop (a janela nao tem o `onResume` que a
+     * Activity do Android usa para tentar de novo).
+     */
+    private fun consumePendingPairPlay() {
+        if (!onFrontendPage()) return
+        val pending = PairRuntime.pendingPlay ?: return
+        PairRuntime.pendingPlay = null
+        if (!pairPageReady) {
+            // A pagina ainda nao esta pronta: devolve a fila.
+            PairRuntime.pendingPlay = pending
+            return
+        }
+        emitPairPlay(pending.first, pending.second)
+    }
+
+    fun emitPairError(message: String) {
+        if (!pairPageReady) return
+        evalPairEvent("pair:error", JSONObject().put("message", message))
+    }
+
+    /** Emite no barramento da pagina (Kotlin -> JS), como no Android. */
+    private fun evalPairEvent(type: String, payload: JSONObject) {
+        val script = (
+            "(function(){try{" +
+                "window.WebTV&&window.WebTV.events&&" +
+                "window.WebTV.events.emit('$type', $payload)" +
+                "}catch(e){}})();"
+            )
+        evaluateJavascript(script)
+    }
+
     /** Cache LRU de scripts por canal/url/domínio (capacidade 50). */
     private fun <K, V> createLruMap(capacity: Int): MutableMap<K, V> =
         object : LinkedHashMap<K, V>(capacity, 0.75f, true) {
@@ -98,12 +273,16 @@ abstract class BaseWebTVController(
     // Ciclo de vida / navegação
     // ---------------------------------------------------------------------
     fun initialize() {
+        // O servidor de pareamento sobe com a janela e morre com ela
+        // (decisao do projeto para o desktop: sem bandeja).
+        startPairing()
         loadUrl(startUrl)
     }
 
     fun destroy() {
         removeDocumentStartScripts()
         webView.destroy()
+        stopPairing()
         stopLocalServers()
         activeChannelId = null
         activeChannelName = null
@@ -154,6 +333,9 @@ abstract class BaseWebTVController(
     }
 
     fun onPageStarted(url: String) {
+        // Pagina nova = barramento novo: os eventos de pareamento
+        // voltam a esperar os listeners.
+        onPairPageStarted()
         val host = hostOfUrl(url) ?: return
         if (host in rdcanaisParentHosts) {
             WebTVLog.d("Main", "rdcanais parent page started: $url")
@@ -257,8 +439,7 @@ abstract class BaseWebTVController(
                 })();
             """.trimIndent()
             evaluateJavascript(script)
-            activeChannelId = null
-            activeChannelName = null
+            clearActiveChannel()
             webView.injectedScriptIds.clear()
 
             if (!isOnGrid) {
@@ -292,6 +473,12 @@ abstract class BaseWebTVController(
 
     fun onListenersReady() = runOnUiThread {
         WebTVLog.d("Bridge", "Event listeners injected and ready")
+        // Pagina pronta: o pareamento entrega a identidade, a lista e
+        // o play que estava esperando(os) os listeners.
+        pairPageReady = true
+        emitPairIdentity()
+        emitPairDevices()
+        consumePendingPairPlay()
     }
 
     fun onChannelClicked(payload: String) = runOnUiThread {
@@ -667,6 +854,23 @@ abstract class BaseWebTVController(
     fun setCurrentChannel(channelId: String, channelName: String) {
         activeChannelId = channelId
         activeChannelName = channelName
+        // O beacon de pareamento anuncia o canal aberto: os outros
+        // aparelhos mostram "assistindo X" na lista de destinos.
+        PairRuntime.currentChannel = channelName
+    }
+
+    /**
+     * Canal ativo -> nada, nos DOIS lugares que importam.
+     *
+     * O campo da tela (`activeChannelId/Name`, que manda na injecao de
+     * scripts) e o do pareamento (`PairRuntime.currentChannel`, que vai
+     * no beacon) precisam fechar juntos: um canal que acabou de fechar
+     * e ainda aparece no beacon dos outros e informacao velha.
+     */
+    fun clearActiveChannel() {
+        activeChannelId = null
+        activeChannelName = null
+        PairRuntime.currentChannel = null
     }
 
     fun setPendingScriptInjection(channelId: String, channelName: String) {
@@ -719,8 +923,7 @@ abstract class BaseWebTVController(
         val pendingClose = closedChannelPayload
         closedChannelPayload = null
         pendingScriptInjection = null
-        activeChannelId = null
-        activeChannelName = null
+        clearActiveChannel()
         listenerGuardInstalled = false
         webView.injectedScriptIds.clear()
         preloadedScriptsPayload = null
@@ -737,16 +940,14 @@ abstract class BaseWebTVController(
     fun handlePlayerClosed(channelId: String, channelName: String) {
         WebTVLog.d("WebTV", "Player closed via frontend: $channelName (ID: $channelId)")
         closedChannelPayload = closePayload(channelId, channelName)
-        activeChannelId = null
-        activeChannelName = null
+        clearActiveChannel()
         playCloseAndNavigate()
     }
 
     fun handleChannelClosed(channelId: String, channelName: String) {
         WebTVLog.d("WebTV", "Canal fechado: $channelName (ID: $channelId)")
         closedChannelPayload = closePayload(channelId, channelName)
-        activeChannelId = null
-        activeChannelName = null
+        clearActiveChannel()
         playCloseAndNavigate()
     }
 

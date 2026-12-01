@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { getOverlayRoot } from '../lib/overlayRoot'
 
 /** Tipo do aviso: o que está acontecendo com os canais. */
-export type StatusToastKind = 'loading' | 'error'
+export type StatusToastKind = 'loading' | 'error' | 'info'
 
 interface StatusToastProps {
   kind: StatusToastKind
@@ -80,6 +80,31 @@ function ErrorIcon() {
 }
 
 /**
+ * Ícone informativo: tela com o "play".
+ *
+ * É o canal que chegou de outro dispositivo (pareamento). Um aviso
+ * comum, sem cor de estado: a cor de estado mentiria - não há erro,
+ * nem carregamento.
+ */
+function InfoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <rect
+        x="2.5"
+        y="5"
+        width="19"
+        height="14"
+        rx="3"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
+      <path d="M10.2 9.6v4.8l4.3-2.4z" fill="currentColor" />
+    </svg>
+  )
+}
+
+/**
  * Aviso de status dos canais: pílula no canto inferior esquerdo.
  *
  * ## Por que existe
@@ -125,7 +150,13 @@ export function StatusToast({
       aria-live={kind === 'error' ? 'assertive' : 'polite'}
     >
       <span className="status-toast-icon">
-        {kind === 'loading' ? <LoadingIcon /> : <ErrorIcon />}
+        {kind === 'loading' ? (
+          <LoadingIcon />
+        ) : kind === 'error' ? (
+          <ErrorIcon />
+        ) : (
+          <InfoIcon />
+        )}
       </span>
       <span className="status-toast-text">{message}</span>
     </div>,

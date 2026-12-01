@@ -3,6 +3,20 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Pareamento: servidor local (HTTP + broadcast UDP na LAN) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!--
+        Tipo "dataSync": o servico sincroniza dados (um pedido de
+        canal) entre aparelhos da rede. Foi escolhido no lugar de
+        "connectedDevice" porque o Android exige, alem da permissao do
+        tipo, uma permissao de radio (bluetooth/nfc/wifi/usb) para
+        connectedDevice - e este app nao usa nenhum radio: a
+        comunicacao e toda TCP/UDP na rede local.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Pareamento: saida da lista de otimizacao de bateria (para os
+         beacons nao serem atrasados pelo Doze) -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Auto-update: abrir o instalador do APK baixado (Android 8+; ignorado nas APIs 24/25) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -45,7 +59,22 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden"
             android:screenOrientation="landscape"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.WebTV" />
+
+        <!--
+            Pareamento: servidor local (beacon UDP + HTTP) em segundo
+            plano. Continua de pe com a Activity fechada - e o que
+            permite receber um canal de outro aparelho sem o app aberto.
+
+            `dataSync`: o servico sincroniza dados entre os aparelhos
+            da rede (o pedido de canal). Nao exige permissao de radio
+            (bluetooth/nfc/wifi/usb), ao contrario de `connectedDevice`.
+        -->
+        <service
+            android:name=".pair.PairService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <!-- Auto-update: expor o APK baixado (diretorio privado do app) ao instalador
              via Uri de content:// — sem permissao de storage (scoped storage) -->

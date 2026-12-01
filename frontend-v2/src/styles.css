@@ -1159,6 +1159,425 @@ html[data-theme='light'] .status-toast {
  */
 
 /* ------------------------------------------------------------------ *
+ * Pareamento de dispositivos (modal de configuracoes)
+ * ------------------------------------------------------------------ */
+
+/*
+ * A secao tem mais blocos que as outras (codigo, formulario, lista):
+ * a respiracao precisa ser maior que o `gap: 8px` padrao do
+ * `.settings-section`, senao os tres pedacos leem como um texto so.
+ */
+.pair-section {
+  gap: 14px;
+}
+
+/* ---------- 1) Codigo deste dispositivo ---------- */
+
+/*
+ * O codigo proprio e o numero que se PASSA ao outro aparelho: bloco
+ * proprio, porque e lido em voz alta e digitado na mao. A cor
+ * (`--accent-text`) e de MARCA, nao de estado - o verde do logo neste
+ * dispositivo (some quando nao ha app: o travessao fica neutro).
+ */
+.pair-code-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pair-code {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 4px;
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--fg-faint);
+}
+
+.pair-code.ok {
+  color: var(--accent-text);
+}
+
+.pair-hint {
+  margin: 2px 0 0;
+  color: var(--fg-dim);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* ---------- 2) Parear por codigo ---------- */
+
+.pair-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pair-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/*
+ * Campo do codigo: digitos grandes e espacados. So digitos entram (a
+ * logica esta em `lib/pairing.ts`) - o campo nunca mostra lixo.
+ *
+ * Altura de 44px: alvo de toque e de D-pad (o clique do controle
+ * remoto nao pode exigir mira fina).
+ */
+.pair-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-input);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 6px;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+/*
+ * Foco do campo: SEM contorno do sistema e SEM cor de marca (verde no
+ * foco de um campo de texto nao diz nada). Borda + fundo, como no
+ * campo da URL da API.
+ */
+.pair-input:focus {
+  outline: none;
+  border-color: var(--fg-dim);
+  background: var(--bg-input-focus);
+}
+
+/*
+ * Placeholder SEM o espacamento dos digitos.
+ *
+ * O `letter-spacing: 6px` do campo existe para o CODIGO ficar legivel
+ * ("4 8 2 6 1 9"); aplicado ao placeholder, ele esticava a instrucao
+ * "Digite os 6 dígitos" como se ela tambem fosse dado. Aqui ela volta
+ * ao espacamento normal e ganha um nivel de cor abaixo do valor
+ * digitado - instrucao nao compete com o que o usuario digita.
+ *
+ * `opacity: 1` porque o Firefox deixa o placeholder em 50% por padrao
+ * (e o cinza do tema ja e o bastante).
+ */
+.pair-input::placeholder {
+  letter-spacing: normal;
+  color: var(--fg-dim);
+  opacity: 1;
+}
+
+.pair-submit {
+  flex: 0 0 auto;
+  height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.pair-submit:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.pair-submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Resposta da ultima acao: vermelho de erro, verde de sucesso. */
+.pair-feedback {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--danger);
+}
+
+.pair-feedback.ok {
+  color: var(--ok);
+}
+
+/* ---------- 3) Dispositivos cadastrados ---------- */
+
+.pair-list-head {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: var(--fg-dim);
+}
+
+.pair-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/*
+ * Linha do dispositivo pareado: cartao elevado com o ponto de
+ * presenca, o nome, o codigo (a chave do par) e a saida. O codigo fica
+ * VISIVEL de proposito: e ele que se passa a outro aparelho para
+ * parear de volta.
+ *
+ * O ponto e o MESMO do menu "Transmitir para": verde = na rede,
+ * vermelho = OFF. Quem le a lista aqui e quem escolhe um destino la
+ * precisa ver a mesma verdade nos dois lugares.
+ */
+.pair-device {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+}
+
+.pair-device-dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.pair-device-dot.on {
+  background: var(--ok);
+}
+
+.pair-device-dot.off {
+  background: var(--danger);
+}
+
+.pair-device-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+/*
+ * Nome do aparelho com o codigo entre parenteses (mesma linha).
+ */
+.pair-device-name {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.pair-device-code {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--fg-dim);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+}
+
+/*
+ * Canal que o aparelho esta assistindo (mesmo corte do menu
+ * "Transmitir para"): "Assistindo: X", discreto e sem icone.
+ */
+.pair-device-channel {
+  display: block;
+  max-width: 100%;
+  margin-top: 1px;
+  font-size: 12.5px;
+  color: var(--fg-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pair-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--hover-surface);
+  color: var(--fg-muted);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.pair-remove:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* ------------------------------------------------------------------ *
+ * Menu de contexto do card: "Transmitir para"
+ * ------------------------------------------------------------------ */
+
+/*
+ * Painel flutuante, encostado no card que o abriu (a posicao e
+ * calculada em `components/TransmitMenu.tsx`).
+ *
+ * `z-index` 65: acima da barra superior (50) e dos avisos (55), abaixo
+ * da busca (60)... na verdade ACIMA da busca: o menu e uma acao do
+ * usuario sobre um card, e a busca - quando aberta - deixa os cards
+ * inertes. Fica abaixo dos modais (200).
+ */
+.transmit-menu {
+  position: fixed;
+  z-index: 65;
+  width: min(320px, calc(100vw - 24px));
+  padding: 14px;
+  border: 1px solid var(--modal-border);
+  border-radius: 16px;
+  background: var(--modal-bg);
+  box-shadow: var(--shadow-modal);
+  animation: status-toast-enter 0.18s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.transmit-menu-title {
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fg-dim);
+}
+
+.transmit-menu-empty {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--fg-dim);
+}
+
+.transmit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/*
+ * Linha do destino. O ponto led:
+ *   VERDE  = dispositivo ligado e alcancavel na rede (clicavel);
+ *   VERMELHO = OFF (linha desabilitada - nao ha caminho de clique).
+ */
+.transmit-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.transmit-item:hover:not(:disabled) {
+  background: var(--hover-surface);
+}
+
+.transmit-item.off {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.transmit-dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.transmit-dot.on {
+  background: var(--ok);
+}
+
+.transmit-dot.off {
+  background: var(--danger);
+}
+
+.transmit-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+/*
+ * Nome do destino com o codigo entre parenteses: o codigo
+ * COMPLEMENTA o nome (e desambigua aparelhos com nomes iguais), nao e
+ * um dado que mereca linha propria.
+ */
+.transmit-item-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.transmit-item-code {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-dim);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+}
+
+/*
+ * Canal que o destino esta tocando: "Assistindo: X", discreto.
+ *
+ * Sem icone - o play antes do nome era ruido numa linha que ja vive
+ * dentro de um menu de acao. Cortada no JS (`truncateChannel`, 28) E
+ * no CSS: a linha do menu e estreita. O nome inteiro fica no `title`.
+ */
+.transmit-item-channel {
+  display: block;
+  max-width: 100%;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--fg-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.transmit-item-off {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--fg-dim);
+}
+
+/* Celular: o campo empilha com o botao (a linha lado a lado nao caberia). */
+@media (max-width: 640px) {
+  .pair-input-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* ------------------------------------------------------------------ *
  * Tela de fallback (API fora do ar, sem cache)
  * ------------------------------------------------------------------ */
 

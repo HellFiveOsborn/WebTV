@@ -71,7 +71,17 @@ object DesktopAppServer {
     private const val APP_PATH = "/WebTV/v2/"
 
     /** URL publica da pagina inicial da v2. */
-    const val PUBLIC_URL = UPSTREAM_ORIGIN + APP_PATH
+    val PUBLIC_URL: String = upstreamOrigin() + APP_PATH
+
+    /**
+     * Origem de onde a v2 vem (Pages, por padrao).
+     *
+     * A propriedade `webtv.appBaseUrl` (override) permite testar uma v2
+     * LOCAL (dev server / preview) sem publicar nada - e assim que o
+     * pareamento de dispositivos foi testado entre desktop e celular.
+     */
+    private fun upstreamOrigin(): String =
+        (System.getProperty("webtv.appBaseUrl") ?: UPSTREAM_ORIGIN).trimEnd('/')
 
     /** Prefixo que marca o placeholder da base do servidor de imagens. */
     private const val IMAGE_BASE_TOKEN = "__WEBTV_IMAGE_PROXY_BASE__"
@@ -83,6 +93,22 @@ object DesktopAppServer {
     private val http: HttpClient = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(15))
         .followRedirects(HttpClient.Redirect.NORMAL)
+        /*
+         * HTTP/1.1 FORCADO - e a correcao de um bug real.
+         *
+         * O `HttpClient` do JDK 21 usa HTTP/2 por padrao e, em
+         * conexao cleartext (http://), tenta o upgrade `h2c`. Servidores
+         * locais simples (vite preview, por exemplo) nao respondem ao
+         * upgrade - e o cliente fica esperando a resposta que nao vem
+         * até estourar o timeout, mesmo com a origem respondendo 200
+         * para qualquer outro cliente.
+         *
+         * Em HTTP/1.1 a negociacao desaparece: o pedido e a resposta
+         * sao diretos. HTTPS continua negociando HTTP/2 sozinho onde
+         * fizer sentido (este cliente so fala com o Pages e com o
+         * preview local).
+         */
+        .version(HttpClient.Version.HTTP_1_1)
         .build()
 
     /** HTML patcheado em cache (o app nao muda a cada execucao). */
@@ -204,7 +230,7 @@ object DesktopAppServer {
             return
         }
 
-        val upstreamUrl = UPSTREAM_ORIGIN + path + (exchange.requestURI.query?.let { "?$it" } ?: "")
+        val upstreamUrl = upstreamOrigin() + path + (exchange.requestURI.query?.let { "?$it" } ?: "")
         try {
             val request = HttpRequest.newBuilder(URI.create(upstreamUrl))
                 .timeout(Duration.ofSeconds(20))

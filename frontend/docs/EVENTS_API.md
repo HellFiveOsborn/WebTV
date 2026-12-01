@@ -786,6 +786,146 @@ function postEvent(type, data) {
 
 ---
 
+## Pareamento de Dispositivos (LAN)
+
+Comunicação **local, sem servidor externo**: dois aparelhos na mesma
+rede se descobrem por um **código de 6 dígitos** e um pode pedir ao
+outro para **tocar um canal**. O servidor (beacon UDP + HTTP) roda
+DENTRO do app — Android (serviço em segundo plano) e desktop.
+
+### Camadas
+
+| Camada | Onde | O que faz |
+|--------|------|-----------|
+| Descoberta | UDP 47821 (broadcast) | `webtv-here` a cada 2s; `webtv-find` sob demanda |
+| Ações | HTTP 47822 (LAN) | `POST /pair`, `POST /play`, `GET /ping` |
+| Identidade | app (store local) | código de 6 dígitos + nome do aparelho |
+| Persistência | app (store local) | lista de pares: **código → nome** |
+
+O par guarda o **código, não o IP**: o endereço é resolvido na hora de
+agir (tabela de presença ou `webtv-find`). Trocou o IP no roteador, o
+pareamento continua valendo — e o ponto verde/vermelho da lista é
+exatamente "vi um beacon desse código há menos de 8s".
+
+### Eventos Kotlin → JS
+
+```typescript
+// Lista de pares mudou (pareou, removeu, presenca, canal aberto)
+'pair:devices': {
+  devices: Array<{
+    code: string
+    name: string
+    online: boolean
+    /** Canal ABERTO no dispositivo (null = nenhum, ele esta na grade). */
+    channel: string | null
+  }>
+}
+
+// Identidade deste dispositivo (codigo + nome), ao carregar a pagina
+'pair:identity': { code: string; name: string }
+
+// Outro dispositivo pediu para tocar um canal AQUI
+'pair:play': {
+  from: { code: string; name: string }
+  channel: {
+    /** Id/chave local de quem ENVIOU (ajuda, nao e o que abre). */
+    id: string | number
+    name: string
+    /** URL do canal: O QUE ABRE (ver abaixo). */
+    url?: string
+    type?: string
+  }
+}
+
+// Falha de pareamento/transmissao relatada pelo servidor
+'pair:error': { message: string }
+```
+
+O `pair:play` abre o canal no destino. **A URL é o que abre** — os
+aparelhos não compartilham catálogo: um pode estar apontado para
+`/channels` (v1), outro para `/v2/channels` (v2) ou `/v3/channels`, e
+o `id` de um catálogo não significa nada no outro. Quem envia manda
+id + nome + **URL** (`lib/channelSession.ts` → `pairChannelOf`), e o
+destino:
+
+1. procura o canal no catálogo **local pela URL** (e, como ajuda,
+   pelo id) — se achar, é exatamente o caminho do clique no card
+   (`openChannel` + `window.open(href)`);
+2. se **não** achar (canal de outro catálogo), abre a URL recebida
+   como um canal sintético (`channelFromPair`) — com os mesmos
+   eventos (`scripts:loaded` + `channel:clicked`), sem os quais o
+   app Kotlin não indexaria script nenhum;
+3. sem URL no payload, não há o que abrir — e a mensagem não mente
+   sobre o canal.
+
+### Métodos do bridge (JS → Kotlin)
+
+Chamadas **diretas** em `window.WebTVBridge` (não passam pelo
+barramento) — devolvem JSON na hora:
+
+| Método | Retorno |
+|--------|---------|
+| `pairGetCode()` | `{code, name}` deste dispositivo |
+| `pairGetDevices()` | `[{code, name, online, channel}]` |
+| `pairConnect(code)` | `{ok:true, devices:[...]}` ou `{ok:false, error}` |
+| `pairRemove(code)` | `{ok:true, devices:[...]}` ou `{ok:false, error}` |
+| `pairTransmit(code, channelJson)` | `{ok:true}` ou `{ok:false, error}` |
+
+O `channelJson` do `pairTransmit` leva `{id, name, url, type}` — ver
+`pairChannelOf` acima: a URL é obrigatória na prática (o destino pode
+não ter esse canal).
+
+### Canal aberto (beacon)
+
+O beacon carrega o canal que o aparelho está tocando (campo `ch`,
+opcional, cortado em 40 caracteres). É o que alimenta a linha
+"assistindo X" do menu *Transmitir para* — e a tela do outro aparelho
+atualiza na hora porque o servidor notifica quando a **assinatura**
+(código → canal) dos pares online muda, não só quando alguém entra ou
+sai da rede.
+
+```jsonc
+// beacon com canal aberto (sem o campo = na grade)
+{"t":"webtv-here","code":"482619","name":"TV da sala","port":47822,"ch":"Globo SP"}
+```
+
+A lógica que os consome está em `frontend-v2/src/lib/pairing.ts` (com
+testes em `frontend-v2/tests/pairing.test.mjs`).
+
+### Protocolo (payloads)
+
+```jsonc
+// UDP: beacon (broadcast, a cada 2s; `ch` so quando ha canal aberto)
+{"t":"webtv-here","code":"482619","name":"TV da sala","port":47822,"ch":"Globo SP"}
+
+// UDP: quem tem este codigo? (broadcast; o dono responde unicast)
+{"t":"webtv-find","code":"315704"}
+
+// HTTP POST /pair  { "code":"315704", "name":"TV do quarto" }
+// -> {"ok":true,"code":"482619","name":"TV da sala","devices":[...]}
+
+// HTTP POST /play  { "from":{"code":"315704","name":"TV do quarto"},
+//                    "channel":{"id":"amc","name":"AMC Series","url":"...","type":"mixed"} }
+// -> {"ok":true}
+
+// HTTP GET /ping (com canal aberto)
+// -> {"t":"webtv-here","code":"482619","name":"TV da sala","port":47822,"ch":"Globo SP"}
+```
+
+### Limites conhecidos
+
+- **Isolamento de clientes** no roteador (AP isolation) bloqueia
+  broadcast: sem servidor externo não há saída — e a decisão do projeto
+  foi não ter servidor externo.
+- **Notificação do serviço**: o Android obriga notificação para serviço
+  em primeiro plano. O app usa canal `IMPORTANCE_MIN` (sem som, sem
+  vibração, sem badge) — ela só é visível se o usuário abrir a cortina.
+- **Desktop**: o servidor é Kotlin puro (`java.net`), pronto para rodar
+  no módulo `desktop-app`; falta ligar o módulo no build
+  (`settings.gradle.kts` hoje inclui só `:app`).
+
+---
+
 ## TypeScript Types
 
 Todos os tipos estão definidos em `frontend/src/lib/eventTypes.ts`:

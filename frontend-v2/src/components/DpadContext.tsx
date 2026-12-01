@@ -29,7 +29,9 @@
  *     `lib/dpad.ts`. Foi assim que o campo da URL da API deixou de ser
  *     pulado no modal de configuracoes.
  *
- * **Enter/OK** ativa o item em foco (o clique nativo). **Esc/Back**
+ * **Enter/OK** ativa o item em foco (o clique nativo). **SEGURAR o
+ * Enter** (~0,5s) abre o menu de contexto do item (o evento
+ * `dpad-hold`) - e o clique do toque rapido e SUPRIMIDO. **Esc/Back**
  * sobe um nivel: fecha o modal, sai da busca.
  */
 
@@ -59,6 +61,23 @@ import { isBackKey } from '../lib/channelClose.js'
 
 /** Teclas de seta do D-pad. */
 const ARROW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
+
+/**
+ * Tempo de seguranca do "segurar o Enter" (ms) para abrir o menu de
+ * contexto do item focado (ex.: "Transmitir para" no card de canal).
+ *
+ * Um toque rapido continua sendo o clique normal. A decisao de "virou
+ * clique ou virou seguranca" e tomada no KEYUP: se o timer disparou, o
+ * item recebeu o evento `dpad-hold` e o clique e SUPRIMIDO.
+ */
+const DPAD_HOLD_MS = 500
+
+/** Um "segure o Enter" em andamento. */
+interface HoldState {
+  /** O elemento que estava focado no keydown. */
+  el: HTMLElement
+  timer: number
+}
 
 /** Identificador de um grupo (camada) de itens focaveis. */
 export type DpadGroupId = string
@@ -183,6 +202,12 @@ export function DpadProvider({
   const groupsRef = useRef<Map<DpadGroupId, DpadGroup>>(new Map())
   /** Camadas modais (pilha: a ultima do topo). */
   const layersRef = useRef<DpadLayer[]>([])
+
+  /**
+   * "Segure o Enter" em andamento (menu de contexto do item focado).
+   * Enquanto existir, o clique do Enter fica preso no keyup.
+   */
+  const holdRef = useRef<HoldState | null>(null)
   /** Tratadores de "Back", em pilha (o ultimo registrado e o primeiro). */
   const backHandlersRef = useRef<Array<() => void>>([])
   /** Quantas camadas pediram para travar a rolagem do fundo. */
@@ -532,14 +557,74 @@ export function DpadProvider({
         // O teclado virtual trata o Enter dele mesmo (digita a tecla
         // ativa): o motor nao deve clicar no item focado.
         if (current.closest(`[${DPAD_CAPTURE_ATTR}]`)) return
+
+        // O clique NAO sai no keydown: o Enter pode ser um "segure"
+        // (menu de contexto). O `preventDefault` tira o clique nativo
+        // do navegador - quem decide clique x seguranca e o keyup.
         e.preventDefault()
-        current.click()
+
+        if (e.key === 'Enter' && !holdRef.current && !e.repeat) {
+          holdRef.current = {
+            el: current,
+            timer: window.setTimeout(() => {
+              // O timer limpou a referencia: no keyup nao ha clique.
+              holdRef.current = null
+              current.dispatchEvent(new CustomEvent('dpad-hold', { bubbles: true }))
+            }, DPAD_HOLD_MS),
+          }
+          return
+        }
+
+        // Espaco (e Enter repetido): clique direto, como antes.
+        if (!holdRef.current) current.click()
+        return
+      }
+
+      // Qualquer outra tecla CANCELA o segure: se o usuario mudou de
+      // ideia no meio do caminho, o clique nao pode sair atrasado.
+      if (holdRef.current) {
+        clearTimeout(holdRef.current.timer)
+        holdRef.current = null
       }
     }
 
     document.addEventListener('keydown', onKeyDown, { capture: true })
-    return () => document.removeEventListener('keydown', onKeyDown, { capture: true })
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, { capture: true })
+      if (holdRef.current) {
+        clearTimeout(holdRef.current.timer)
+        holdRef.current = null
+      }
+    }
   }, [move])
+
+  // --- Soltou o Enter: clique (se nao virou segure) ----------------
+  useEffect(() => {
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter') return
+      const hold = holdRef.current
+      if (!hold) return
+      // Timer cancelado: o toque foi rapido, e um clique normal.
+      holdRef.current = null
+      clearTimeout(hold.timer)
+      hold.el.click()
+    }
+
+    // Janela perdeu o foco com o Enter pressionado: o keyup nao vem
+    // (ou vem depois), e o clique nao pode sair em elemento obsoleto.
+    const onWindowBlur = () => {
+      if (!holdRef.current) return
+      clearTimeout(holdRef.current.timer)
+      holdRef.current = null
+    }
+
+    document.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onWindowBlur)
+    return () => {
+      document.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onWindowBlur)
+    }
+  }, [])
 
   // --- Clique do mouse tambem move o foco ---------------------------
   // Sem isso, o foco do D-pad ficaria num elemento enquanto o usuario

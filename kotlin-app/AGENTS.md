@@ -30,6 +30,19 @@ WebTV é um aplicativo Android nativo desenvolvido em Kotlin que carrega uma lis
 4. **WebTVBridge** (`app/src/main/kotlin/com/webtv/WebTVBridge.kt`)
    - Interface `@JavascriptInterface` para comunicação JavaScript → Kotlin
    - Métodos expostos: onChannelClicked, onPlayerOpened, onScriptInjectionResult, etc.
+   - **Pareamento**: `pairGetCode`, `pairGetDevices`, `pairConnect`, `pairRemove`, `pairTransmit` (chamadas diretas que devolvem JSON)
+
+5. **Pareamento de dispositivos** (`app/src/main/kotlin/com/webtv/pair/`)
+   - `PairProtocol.kt` — portas (UDP 47821 / HTTP 47822), tempos e payloads JSON
+   - `PairStore.kt` — código próprio + lista de pares (SharedPreferences)
+   - `PairServer.kt` — beacon UDP (com o canal aberto), tabela de presença e servidor HTTP (`/pair`, `/play`, `/ping`)
+   - `PairService.kt` — serviço em segundo plano (recebe com o app fechado) + isenção de bateria
+   - `PairRuntime.kt` — cola entre serviço, Activity e bridge (`pendingPlay`, `currentChannel`)
+
+   Notas de comportamento:
+   - o beacon (`webtv-here`) carrega o canal aberto (`ch`, cortado em 40): é o que os outros aparelhos mostram como "assistindo X" no menu *Transmitir para*; a tela é notificada quando muda a assinatura (código → canal) dos pares online, não só quando alguém entra/sai da rede;
+   - um `POST /play` recebido **com um canal aberto** volta a WebView para a grade (`navigateHomeForPairPlay`) — a página da v2 não está no WebView enquanto um canal toca, e sem a volta o pedido ficaria parado (o usuário teria que sair do canal para o segundo "transmitir para" funcionar);
+   - o payload de `pairTransmit` leva **URL** (`url`), não só id: os aparelhos podem estar em catálogos diferentes (`/channels`, `/v2/channels`, `/v3/channels`) e id de um catálogo não abre canal no outro.
 
 ### Key Features
 
@@ -106,7 +119,13 @@ kotlin-app/
 │   │   │   ├── MainActivity.kt
 │   │   │   ├── SplashActivity.kt
 │   │   │   ├── ScriptInjector.kt
-│   │   │   └── WebTVBridge.kt
+│   │   │   ├── WebTVBridge.kt
+│   │   │   └── pair/
+│   │   │       ├── PairProtocol.kt
+│   │   │       ├── PairStore.kt
+│   │   │       ├── PairServer.kt
+│   │   │       ├── PairService.kt
+│   │   │       └── PairRuntime.kt
 │   │   ├── res/
 │   │   ├── AndroidManifest.xml
 │   │   └── assets/
@@ -175,6 +194,7 @@ Todos os logs seguem o formato `[Source] mensagem`, onde `Source` indica qual co
 | `Bridge` | WebTVBridge | Eventos JS→Kotlin (channel:clicked, player:opened, scripts:preloaded) |
 | `Main` | MainActivity | Ciclo de vida do WebView, inicialização, guards |
 | `Inject` | ScriptInjector | Injeção de scripts, cache, deduplicação |
+| `Pair` | PairServer/PairService/PairRuntime | Pareamento LAN: beacons, presença, parear/transmitir |
 
 ### Interpretando Logs Típicos
 

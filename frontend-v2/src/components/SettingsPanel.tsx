@@ -1,7 +1,9 @@
 import { formatAge } from '../lib/catalogCache'
 import { Theme } from '../lib/theme'
 import { DPAD_ITEM_ATTR } from '../lib/dpad.js'
+import { PairedDevice, PairIdentity } from '../lib/pairing'
 import { ApiUrlField } from './ApiUrlField'
+import { PairingSection } from './PairingSection'
 
 interface SettingsPanelProps {
   /** Idade do cache local em ms (null se nao houver). */
@@ -27,6 +29,24 @@ interface SettingsPanelProps {
   onSaveApiUrl: (url: string) => void
   /** Volta para a URL do build (apaga o override). */
   onResetApiUrl: () => void
+  /** Identidade deste dispositivo no pareamento (null = sem app nativo). */
+  pairIdentity: PairIdentity | null
+  /** Dispositivos pareados (com presenca). */
+  pairDevices: PairedDevice[]
+  /** Pareia pelo codigo. */
+  onPair: (code: string) => void
+  /** Remove um pareado. */
+  onPairRemove: (code: string) => void
+  /** Resultado da ultima acao de pareamento. */
+  pairFeedback: string | null
+  /**
+   * true quando o app nativo com pareamento esta presente.
+   *
+   * Sem ele a secao de pareamento NAO e renderizada: uma funcao que a
+   * pagina nao tem nao deve aparecer (e explicar o porque so
+   * preencheria a tela com texto sobre algo ausente).
+   */
+  pairSupported: boolean
 }
 
 /**
@@ -54,6 +74,12 @@ export function SettingsPanel({
   currentApiUrl,
   onSaveApiUrl,
   onResetApiUrl,
+  pairIdentity,
+  pairDevices,
+  onPair,
+  onPairRemove,
+  pairFeedback,
+  pairSupported,
 }: SettingsPanelProps) {
   const isDark = theme === 'dark'
 
@@ -174,6 +200,21 @@ export function SettingsPanel({
           onReset={onResetApiUrl}
         />
       </section>
+
+      {/* ---------- Pareamento de dispositivos ---------- */}
+      {/*
+        * So no app: sem o bridge nativo a secao nem existe. Onde a
+        * funcao nao da, a interface nao anuncia.
+        */}
+      {pairSupported && (
+        <PairingSection
+          identity={pairIdentity}
+          devices={pairDevices}
+          onPair={onPair}
+          onRemove={onPairRemove}
+          feedback={pairFeedback}
+        />
+      )}
     </div>
   )
 }

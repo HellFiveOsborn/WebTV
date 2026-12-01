@@ -1,6 +1,7 @@
 package com.webtv
 
 import com.sun.jna.platform.win32.WinDef.HWND
+import com.webtv.pair.DesktopPairBridge
 import com.webtv.webview2.WebView2Engine
 import com.webtv.win32.Win32
 import org.json.JSONObject
@@ -199,6 +200,15 @@ class WebView2Wrapper : WebViewWrapper {
             }
             val method = message.optString("method")
             val payload = message.optString("payload", "")
+
+            // --- Pareamento (resposta assincrona por Promise) --------
+            // O shim manda `pairXxx|<id>|<argsJson>`. A resposta volta
+            // para a pagina por `__webtvPairResolve`.
+            if (method.startsWith("pair")) {
+                handlePairMessage(method)
+                return
+            }
+
             WebTVLog.d("Bridge", "Mensagem da pagina: $method")
             when (method) {
                 "onAppLoaded" -> controller.onAppLoaded(payload)
@@ -221,6 +231,37 @@ class WebView2Wrapper : WebViewWrapper {
         } catch (e: Throwable) {
             WebTVLog.e("Bridge", "Falha ao tratar mensagem: ${e.message}")
         }
+    }
+
+    /**
+     * Roteia uma chamada de pareamento para o servidor local.
+     *
+     * Roda em thread propria: as chamadas de rede (parear, transmitir)
+     * podem levar segundos e a thread do WebMessage nao pode travar.
+     * A Promise da pagina e resolvida pelo `__webtvPairResolve`.
+     */
+    private fun handlePairMessage(encoded: String) {
+        val parts = encoded.split("|", limit = 3)
+        val pairMethod = parts.getOrNull(0) ?: return
+        val callId = parts.getOrNull(1) ?: return
+        val argsJson = parts.getOrNull(2) ?: "[]"
+
+        Thread({
+            val result = runCatching {
+                DesktopPairBridge.invoke(pairMethod, argsJson)
+            }.getOrElse { error ->
+                com.webtv.WebTVLog.e("Pair", "Falha no bridge: ${error.message}", error)
+                org.json.JSONObject()
+                    .put("ok", false)
+                    .put("error", "Falha no app: ${error.message}")
+                    .toString()
+            }
+            runCatching {
+                engine?.executeScript(
+                    "window.__webtvPairResolve('$callId', $result)",
+                ) { }
+            }
+        }, "pair-bridge").apply { isDaemon = true }.start()
     }
 
     /**

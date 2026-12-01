@@ -16,3 +16,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "WebTV"
 include(":app")
+// O app desktop (Win32 + WebView2) volta ao build: e a segunda ponta do
+// pareamento de dispositivos (o mesmo servidor local do Android).
+include(":desktop-app")

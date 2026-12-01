@@ -69,5 +69,45 @@
     post('onListenersReady', '');
   };
 
+  /*
+   * Pareamento: os metodos DEVOLVEM resposta (o Android retorna o JSON
+   * na chamada; aqui o canal e assincrono, entao devolvemos uma
+   * Promise e o host a resolve por `__webtvPairResolve`).
+   *
+   * O frontend aguenta os dois: ele faz `await` do resultado, e
+   * `await` de um valor que ja e uma string resolve na hora.
+   */
+  var pairPending = {};
+  var pairSeq = 0;
+
+  function postPair(method, args) {
+    return new Promise(function (resolve) {
+      var id = 'p' + ++pairSeq;
+      pairPending[id] = resolve;
+      post(method + '|' + id + '|' + JSON.stringify(args || []));
+    });
+  }
+
+  [
+    'pairGetCode',
+    'pairGetDevices',
+    'pairConnect',
+    'pairRemove',
+    'pairTransmit'
+  ].forEach(function (name) {
+    bridge[name] = function () {
+      var args = Array.prototype.slice.call(arguments);
+      return postPair(name, args);
+    };
+  });
+
+  // O host chama isto quando a resposta esta pronta.
+  window.__webtvPairResolve = function (id, json) {
+    var resolve = pairPending[id];
+    if (!resolve) return;
+    delete pairPending[id];
+    resolve(json);
+  };
+
   window.WebTVBridge = bridge;
 })();

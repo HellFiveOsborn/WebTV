@@ -56,6 +56,18 @@
  * testes em Node (tests/events.test.mjs).
  */
 
+/**
+ * Tipos do pareamento de dispositivos.
+ *
+ * IMPORTANTE: `import type` - some do JS compilado (o modulo continua
+ * compilando isolado para os testes em Node).
+ */
+import type {
+  PairChannelPayload,
+  PairedDevice,
+  PairIdentity,
+} from './pairing.js'
+
 /** Payload de cada evento. */
 export interface EventPayloads {
   'app:loaded': { channels: number; categories: number; timestamp: number }
@@ -87,6 +99,21 @@ export interface EventPayloads {
   'script:retrieved': { url: number | string; count: number; scripts: unknown[] }
   'scripts:preloaded': { url: string; scripts: unknown[] }
   'scripts:loaded': { scripts: unknown[] }
+  /* --------------------------------------------------------------- *
+   * Pareamento de dispositivos (LAN).
+   *
+   * Os tres primeiros sao Kotlin -> JS: o servidor local empurra o
+   * estado para a pagina. O `pair:play` e o que faz o destino abrir e
+   * tocar o canal recebido.
+   * --------------------------------------------------------------- */
+  /** Lista de pareados mudou (pareou, removeu, presenca). */
+  'pair:devices': { devices: PairedDevice[] }
+  /** Identidade deste dispositivo (codigo + nome), apos a pagina carregar. */
+  'pair:identity': PairIdentity
+  /** Outro dispositivo pediu para tocar um canal aqui. */
+  'pair:play': { from: PairIdentity; channel: PairChannelPayload }
+  /** Falha de pareamento/transmissao relatada pelo servidor. */
+  'pair:error': { message: string }
 }
 
 export type EventType = keyof EventPayloads
@@ -121,6 +148,24 @@ interface KotlinBridge {
   onFocusChanged?(payload: string): void
   onNavigatedHome?(payload: string): void
   onListenersReady?(): void
+
+  /* --------------------------------------------------------------- *
+   * Pareamento (LAN): chamados DIRETOS pelo frontend.
+   *
+   * Diferente dos `onXxx` acima (que recebem eventos do barramento),
+   * estes sao perguntas/respostas: o app nativo devolve JSON na hora.
+   * A logica que os consome esta em `lib/pairing.ts`.
+   * --------------------------------------------------------------- */
+  /** `{code, name}` deste dispositivo. */
+  pairGetCode?(): string
+  /** Lista de pareados, ja com `online` (presenca). */
+  pairGetDevices?(): string
+  /** Pareia pelo codigo; devolve `{ok, devices}` ou `{ok:false, error}`. */
+  pairConnect?(code: string): string
+  /** Remove pelo codigo; devolve `{ok, devices}` ou `{ok:false, error}`. */
+  pairRemove?(code: string): string
+  /** Envia um canal ao destino; devolve `{ok}` ou `{ok:false, error}`. */
+  pairTransmit?(code: string, channelJson: string): string
 }
 
 declare global {

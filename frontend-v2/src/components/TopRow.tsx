@@ -12,6 +12,12 @@ interface TopRowProps {
   channels: RankedChannel[]
   /** Chamado quando o usuario abre um canal (registra o uso). */
   onOpen?: (channel: EmbedcanaisChannel) => void
+  /**
+   * Chamado para abrir o menu de contexto do card ("transmitir para"
+   * outro dispositivo). Sem ele, o clique direito/toque longo/Enter
+   * segurado no card nao faz nada.
+   */
+  onTransmit?: (channel: EmbedcanaisChannel, anchor: HTMLElement) => void
   /** Exibe a previa silenciosa tambem no card grande do primeiro lugar. */
   previewEnabled?: boolean
 }
@@ -24,7 +30,14 @@ interface TopRowProps {
  * horizontal - as setas andam do #1 para o #2, do #2 para o #3, e assim
  * por diante.
  */
-export function TopRow({ title, subtitle, channels, onOpen, previewEnabled = true }: TopRowProps) {
+export function TopRow({
+  title,
+  subtitle,
+  channels,
+  onOpen,
+  onTransmit,
+  previewEnabled = true,
+}: TopRowProps) {
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const [featuredFocused, setFeaturedFocused] = useState(false)
 
@@ -150,6 +163,7 @@ export function TopRow({ title, subtitle, channels, onOpen, previewEnabled = tru
                 <ChannelCard
                   channel={ranked.channel}
                   onSelect={onOpen}
+                  onTransmit={onTransmit}
                   previewEnabled={previewEnabled}
                 />
               </li>

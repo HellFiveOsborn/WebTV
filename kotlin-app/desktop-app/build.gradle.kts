@@ -1,5 +1,6 @@
 plugins {
-    kotlin("jvm") version "1.9.20"
+    // Sem versao: ela vem do build raiz (mesma do app Android).
+    kotlin("jvm")
 }
 
 group = "com.webtv"
