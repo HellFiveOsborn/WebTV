@@ -177,6 +177,43 @@ button {
   cursor: pointer;
 }
 
+/*
+ * SEM SELECAO DE TEXTO e SEM ARRASTO DE IMAGEM.
+ *
+ * A navegacao e por D-pad/controle, sem mouse. Um arrasto que comeca
+ * num toque desajeitado vira selecao de texto (highlight sobre a
+ * interface, rolagem travada) ou fantasma de imagem - e na WebView do
+ * Android esse arrasto pode virar navegacao/arquivo, jogando o usuario
+ * FORA do app no meio da sessao.
+ *
+ * A mesma defesa existe em JavaScript, em capture no document
+ * (`lib/noDragSelect.ts`), porque o CSS de selecao nao pega em todos os
+ * nos da WebView. Aqui e a camada barata, que cobre o caso comum.
+ *
+ * Excecao: campo editavel. Selecionar texto precisa funcionar no campo
+ * de busca e no campo de URL da API - sem isso nao da para corrigir um
+ * endereco digitado errado.
+ */
+html,
+body {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+input,
+textarea,
+select,
+[contenteditable='true'] {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+img,
+a {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+
 .app {
   min-height: 100vh;
   background:
@@ -1276,7 +1313,6 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
   font-weight: 800;
   color: transparent;
   -webkit-text-stroke: 4px var(--rank-stroke);
-  user-select: none;
   pointer-events: none;
 }
 
@@ -1389,7 +1425,6 @@ html[data-theme='light'] .search-overlay-input::-webkit-search-cancel-button {
   font-weight: 800;
   color: transparent;
   -webkit-text-stroke: 2.5px var(--rank-stroke-soft);
-  user-select: none;
   pointer-events: none;
 }
 
@@ -1660,7 +1695,6 @@ html[data-theme='light'] .top-thumb img {
 
 .catalog-skeleton {
   pointer-events: none;
-  user-select: none;
 }
 
 .catalog-skeleton-visual {
