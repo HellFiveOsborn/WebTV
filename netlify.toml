@@ -61,6 +61,22 @@
   status = 200
   force = true
 
+# Catalogo v3 (fonte: lista IPTV `player_api.php` do painel HypeTV).
+# `/v3` e `/v3/*` vao para a Function v3; o app usa `/v3/channels`.
+# Diferenca do v1/v2: o `href` de cada canal e a URL HLS do stream
+# direto, nao uma pagina de embed.
+[[redirects]]
+  from = "/v3"
+  to = "/.netlify/functions/channels-v3"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/v3/*"
+  to = "/.netlify/functions/channels-v3"
+  status = 200
+  force = true
+
 # Qualquer outra rota: 404 em JSON (mesmo contrato da Function).
 [[redirects]]
   from = "/*"

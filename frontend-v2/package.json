@@ -31,7 +31,7 @@
     "test:simplePlayer": "node --test tests/simplePlayerScript.test.mjs",
     "test:bridgeScripts": "node --test tests/bridgeScripts.test.mjs",
     "test:cache:e2e": "node --test tests/cache.e2e.test.mjs",
-    "test:backend": "node --test ../backend/tests/server.test.mjs ../backend/tests/reidoscanais.test.mjs"
+    "test:backend": "node --test ../backend/tests/server.test.mjs ../backend/tests/reidoscanais.test.mjs ../backend/tests/hypetv.test.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

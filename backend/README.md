@@ -5,15 +5,18 @@ Duas fontes de catalogo no mesmo backend (fontes invertidas em relacao ao contra
 - **v1:** consome a API JSON `https://api.reidoscanais.im/` (mesmo schema do catalogo, com CORS liberado).
 - **v2:** busca a listagem em `https://embedcanais.online/` (HTML raspado) e devolve o mesmo schema em `/v2`.
 
-- **Producao:** Netlify Functions em `netlify/functions/channels.mjs` (v1) e
-  `netlify/functions/channels-v2.mjs` (v2)
-  -> <https://webtv-api.netlify.app/channels> e
-  <https://webtv-api.netlify.app/v2/channels>
+- **Producao:** Netlify Functions em `netlify/functions/channels.mjs` (v1),
+  `netlify/functions/channels-v2.mjs` (v2) e
+  `netlify/functions/channels-v3.mjs` (v3)
+  -> <https://webtv-api.netlify.app/channels>,
+  <https://webtv-api.netlify.app/v2/channels> e
+  <https://webtv-api.netlify.app/v3/channels>
 - **Dev / container:** `backend/server.mjs` (Node puro, porta 8080)
 
 Os dois runtimes usam a **mesma logica** de rota/cache/CORS em
-`backend/reidoscanaisApi.mjs` (v1) e `backend/catalogApi.mjs` (v2); o parser
-embedcanais e unico em `shared/parseEmbedcanais.mjs`.
+`backend/reidoscanaisApi.mjs` (v1), `backend/catalogApi.mjs` (v2) e
+`backend/hypetvApi.mjs` (v3); o parser embedcanais e unico em
+`shared/parseEmbedcanais.mjs`.
 
 ## Por que existe
 
@@ -40,6 +43,10 @@ de CORS na saida) e resolve o problema de vez.
 | `GET /v2/channels` | Catalogo v2 (embedcanais.online) em JSON |
 | `GET /v2/channels?fresh=1` | Ignora o cache e re-busca o site |
 | `GET /v2/health` | Status do v2 |
+| `GET /v3` | Catalogo v3 completo em JSON (atalho) |
+| `GET /v3/channels` | Catalogo v3 (lista IPTV: `href` = stream HLS) em JSON |
+| `GET /v3/channels?fresh=1` | Ignora o cache e re-busca a lista |
+| `GET /v3/health` | Status do v3 |
 | `OPTIONS *` | Preflight -> 204 + headers CORS |
 
 ### Resposta de `/channels`
@@ -98,6 +105,49 @@ Canais sem `embed_url` sao descartados. As categorias seguem
 `/channels/categories`; categorias presentes nos canais mas ausentes na lista
 entram no fim, em ordem alfabetica (mesma regra do parser v2).
 
+## Catalogo v3 (`/v3`)
+
+Fonte: a lista IPTV do painel (`player_api.php`). E o primeiro catalogo de
+**stream direto**: o `href` de cada canal e a URL HLS do stream
+(`.../live/<usuario>/<senha>/<stream_id>.m3u8`), nao uma pagina de embed.
+Serve para player proprio (Hls.js no WebView, VLC, ExoPlayer) em vez de iframe.
+
+O schema da resposta e **identico** ao do v1/v2 - o app so troca a base da API
+(`https://webtv-api.netlify.app/v3`; o `/channels` e acrescentado, ver
+`lib/apiUrl.ts`).
+
+```
+https://webtv-api.netlify.app/v3/channels
+```
+
+Mapeamento da lista -> contrato:
+
+| Contrato | Origem |
+|---|---|
+| `id` | sequencial 1..N (ordem da lista; o ranking usa a ordem) |
+| `slug` | `stream_id` (ex.: `784562`) |
+| `name` | `name` |
+| `category` | `category_name`, limpo dos enfeites (emoji, `⭐`, espacos) |
+| `href` | URL HLS do canal (`.../live/<user>/<pass>/<id>.m3u8`) |
+| `image` | `stream_icon` (logo do canal) |
+| `iframe` | tag `<iframe>` montada a partir do `href` (compatibilidade) |
+
+Canais sem `stream_id` e IDs repetidos sao descartados. A ordem das categorias
+segue `get_live_categories` (mesma regra dos outros catalogos).
+
+Notas do v3:
+
+- **Sem EPG.** `get_short_epg` existe no painel, mas a grade de programacao
+  nao entra no contrato: o v3 e catalogo (canais, logos e stream).
+- **Categoria adulta fora.** A lista traz "ADULTOS +18"; ela sai por padrao
+  (por nome e pelo ID `86` do painel). `HYPETV_EXCLUDE_CATEGORIES` aceita IDs
+  extras (separados por virgula); string vazia desliga so a exclusao por ID.
+- **Credencial configuravel.** A linha de acesso vem em `HYPETV_API_URL`
+  (default: a linha publica do painel). Trocar painel, usuario ou senha nao
+  exige mudanca de codigo.
+- **Tamanho.** A lista tem ~1900 canais -> resposta de ~680 KB. O cache de
+  10 min evita rebuscar a cada abertura do app.
+
 ## Comportamento
 
 - **Cache em memoria** de 10 min (`CACHE_TTL_MS`). O catalogo muda pouco; isso
@@ -114,6 +164,8 @@ entram no fim, em ordem alfabetica (mesma regra do parser v2).
 | `EMBEDCANAIS_SOURCE_URL` | `https://embedcanais.online/` | Origem a consultar |
 | `CACHE_TTL_MS` | `600000` | TTL do cache (10 min) |
 | `UPSTREAM_TIMEOUT_MS` | `15000` | Timeout da consulta ao site |
+| `HYPETV_API_URL` | linha publica do painel | URL do `player_api.php` (com usuario/senha na query) |
+| `HYPETV_EXCLUDE_CATEGORIES` | `86` | IDs de categoria fora do catalogo v3 |
 
 O catalogo v2 usa URLs fixas (`https://api.reidoscanais.im/channels` e
 `/channels/categories`); nao ha variavel de ambiente para a fonte v2.

@@ -19,10 +19,13 @@
  *   GET /v2                -> catalogo v2 (embedcanais.online)
  *   GET /v2/channels       -> catalogo v2 (endpoint que o app monta)
  *   GET /v2/health         -> status do catalogo v2
+ *   GET /v3                -> catalogo v3 (lista IPTV: stream direto)
+ *   GET /v3/channels       -> catalogo v3 (endpoint que o app monta)
+ *   GET /v3/health         -> status do catalogo v3
  *   OPTIONS *              -> preflight (204 + headers CORS)
  *
- * ## A logica de rota esta em `backend/reidoscanaisApi.mjs` (v1) e
- * ## `backend/catalogApi.mjs` (v2)
+ * ## A logica de rota esta em `backend/reidoscanaisApi.mjs` (v1),
+ * ## `backend/catalogApi.mjs` (v2) e `backend/hypetvApi.mjs` (v3)
  *
  * Os mesmos modulos sao usados pelas Netlify Functions
  * (`netlify/functions/`), que sao o runtime de producao. Compartir evita
@@ -35,6 +38,7 @@
 import { createServer } from 'node:http'
 import { createCatalogCache, handleRequest } from './catalogApi.mjs'
 import { handleReidoscanaisRequest } from './reidoscanaisApi.mjs'
+import { handleHypetvRequest, parseExcludedCategories } from './hypetvApi.mjs'
 
 const PORT = Number(process.env.PORT || 8080)
 const SOURCE_URL = process.env.EMBEDCANAIS_SOURCE_URL || 'https://embedcanais.online/'
@@ -43,30 +47,48 @@ const UPSTREAM_TIMEOUT_MS = Number(process.env.UPSTREAM_TIMEOUT_MS || 15000)
 
 const cache = createCatalogCache({ ttlMs: CACHE_TTL_MS })
 const v2Cache = createCatalogCache({ ttlMs: CACHE_TTL_MS })
+const v3Cache = createCatalogCache({ ttlMs: CACHE_TTL_MS })
+const v3Excluded = parseExcludedCategories()
 
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`)
-    const isV2 = url.pathname === '/v2' || url.pathname.startsWith('/v2/')
 
-    const { status, body, headers } = isV2
-      ? await handleRequest({
-          method: req.method || 'GET',
-          url,
-          cache: v2Cache,
-          sourceUrl: SOURCE_URL,
-          ttlMs: CACHE_TTL_MS,
-          timeoutMs: UPSTREAM_TIMEOUT_MS,
-          channelsPaths: new Set(['/v2', '/v2/channels']),
-          healthPaths: new Set(['/v2/health']),
-        })
-      : await handleReidoscanaisRequest({
-          method: req.method || 'GET',
-          url,
-          cache,
-          prefix: '',
-          timeoutMs: UPSTREAM_TIMEOUT_MS,
-        })
+    let result
+    if (url.pathname === '/v3' || url.pathname.startsWith('/v3/')) {
+      // Catalogo v3: lista IPTV (stream direto). A rota publica e
+      // `/v3/channels`; o handler aceita `/v3` tambem.
+      result = await handleHypetvRequest({
+        method: req.method || 'GET',
+        url,
+        cache: v3Cache,
+        timeoutMs: UPSTREAM_TIMEOUT_MS,
+        excluded: v3Excluded,
+      })
+    } else {
+      const isV2 = url.pathname === '/v2' || url.pathname.startsWith('/v2/')
+
+      result = isV2
+        ? await handleRequest({
+            method: req.method || 'GET',
+            url,
+            cache: v2Cache,
+            sourceUrl: SOURCE_URL,
+            ttlMs: CACHE_TTL_MS,
+            timeoutMs: UPSTREAM_TIMEOUT_MS,
+            channelsPaths: new Set(['/v2', '/v2/channels']),
+            healthPaths: new Set(['/v2/health']),
+          })
+        : await handleReidoscanaisRequest({
+            method: req.method || 'GET',
+            url,
+            cache,
+            prefix: '',
+            timeoutMs: UPSTREAM_TIMEOUT_MS,
+          })
+    }
+
+    const { status, body, headers } = result
 
     if (body === null) {
       res.writeHead(status, headers)
