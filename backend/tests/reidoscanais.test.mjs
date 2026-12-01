@@ -27,6 +27,7 @@ import { dirname, resolve } from 'node:path'
 
 import { createCatalogCache } from '../catalogApi.mjs'
 import netlifyV1 from '../../netlify/functions/channels.mjs'
+import netlifyV2 from '../../netlify/functions/channels-v2.mjs'
 import {
   REIDOSCANAIS_SOURCE_URL,
   fetchReidoscanaisCatalog,
@@ -449,6 +450,21 @@ test('reidoscanais: Function da Netlify responde /health e OPTIONS na raiz', asy
   )
   assert.equal(preflight.status, 204)
   assert.equal(preflight.headers.get('access-control-allow-origin'), '*')
+})
+
+test('v2: Function devolve 404 para rota publica inexistente', async () => {
+  // Regressao: a Function reescrevia qualquer path para /v2, entao
+  // `/v2/typo` devolvia o catalogo (ou 502, com a origem fora do ar)
+  // em vez de 404 em JSON.
+  const naoExiste = await netlifyV2(
+    new Request('https://webtv-api.netlify.app/v2/nao-existe'),
+    {},
+  )
+
+  assert.equal(naoExiste.status, 404)
+  assert.equal(naoExiste.headers.get('access-control-allow-origin'), '*')
+  const body = await naoExiste.json()
+  assert.match(body.error, /rota nao encontrada/)
 })
 
 /* ------------------------------------------------------------------ *

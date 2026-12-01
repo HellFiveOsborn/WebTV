@@ -48,19 +48,23 @@ const cache = createV3CatalogCache({ ttlMs: CACHE_TTL_MS })
 /** Categorias fora do catalogo (adulto, por padrao). */
 const excluded = parseExcludedCategories()
 
-/** Rotas publicas desta Function (as rotas v1/v2 ficam nas outras). */
-const V3_PATHS = new Set(['/v3', '/v3/channels', '/v3/health'])
+/**
+ * Caminho interno de uma Function chamada sem o redirect do
+ * `netlify.toml` (ex.: invocacao direta ou funcao agendada).
+ *
+ * So esse caso precisa de normalizacao: o redirect preserva o path
+ * PUBLICO em `req.url` (`/v3/channels` chega como `/v3/channels`). Um
+ * path publico que nao seja rota valida - inclusive um `/v3/typo` -
+ * tem que chegar ao handler como esta, para virar 404 em JSON em vez
+ * de ser reescrito para `/v3` e devolver o catalogo por engano.
+ */
+const INTERNAL_FUNCTION_PATH = /^\/\.netlify\/functions\//
 
 export default async (req, context) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`)
 
-  // O redirect do `netlify.toml` preserva o path publico em `req.url`
-  // (`/v3/channels` chega como `/v3/channels`). So normalize quando a
-  // Function e chamada DIRETO em /.netlify/functions/channels-v3 -
-  // nesse caso o handler so enxerga o caminho interno.
   const routedUrl = new URL(url.toString())
-  const pathname = routedUrl.pathname.replace(/\/+$/, '') || '/'
-  if (!V3_PATHS.has(pathname)) {
+  if (INTERNAL_FUNCTION_PATH.test(routedUrl.pathname)) {
     routedUrl.pathname = '/v3'
   }
 

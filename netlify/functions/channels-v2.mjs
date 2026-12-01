@@ -42,19 +42,23 @@ const UPSTREAM_TIMEOUT_MS = Number(process.env.UPSTREAM_TIMEOUT_MS || 15000)
 /** Cache por instancia (sobrevive enquanto a instancia ficar warm). */
 const cache = createCatalogCache({ ttlMs: CACHE_TTL_MS })
 
-/** Rotas publicas desta Function (as rotas v1 ficam na outra Function). */
-const ROOT_PATHS = new Set(['/v2', '/v2/channels'])
-const CHANNELS_PATHS = ROOT_PATHS
-const HEALTH_PATHS = new Set(['/v2/health'])
+/**
+ * Caminho interno de uma Function chamada sem o redirect do
+ * `netlify.toml` (ex.: invocacao direta ou funcao agendada).
+ *
+ * So esse caso precisa de normalizacao: o redirect preserva o path
+ * PUBLICO em `req.url` (`/v2/channels` chega como `/v2/channels`). Path
+ * publico que nao seja rota valida tem que chegar ao handler como esta
+ * e virar 404 em JSON - reescrever para `/v2` faria `/v2/typo` devolver
+ * o catalogo (ou 502, se a origem estivesse fora).
+ */
+const INTERNAL_FUNCTION_PATH = /^\/\.netlify\/functions\//
 
 export default async (req, context) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`)
 
   const routedUrl = new URL(url.toString())
-  const pathname = routedUrl.pathname.replace(/\/+$/, '') || '/'
-  if (!ROOT_PATHS.has(pathname) && !HEALTH_PATHS.has(pathname)) {
-    // A Function e chamada diretamente em /.netlify/functions/channels-v2;
-    // normalize esse caminho para as rotas publicas esperadas pelo handler.
+  if (INTERNAL_FUNCTION_PATH.test(routedUrl.pathname)) {
     routedUrl.pathname = '/v2'
   }
 
@@ -66,8 +70,8 @@ export default async (req, context) => {
       sourceUrl: SOURCE_URL,
       ttlMs: CACHE_TTL_MS,
       timeoutMs: UPSTREAM_TIMEOUT_MS,
-      channelsPaths: CHANNELS_PATHS,
-      healthPaths: HEALTH_PATHS,
+      channelsPaths: new Set(['/v2', '/v2/channels']),
+      healthPaths: new Set(['/v2/health']),
     })
 
     if (body === null) {

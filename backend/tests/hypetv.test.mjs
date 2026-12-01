@@ -585,6 +585,20 @@ test('v3: Function normaliza a chamada direta para /v3', async t => {
   assert.match(body.channels[0].href, /\.m3u8$/)
 })
 
+test('v3: Function devolve 404 para rota publica inexistente', async () => {
+  // Regressao: reescrever qualquer path para /v3 fazia `/v3/typo`
+  // devolver o catalogo inteiro em vez de 404.
+  const naoExiste = await netlifyV3(
+    new Request('https://webtv-api.netlify.app/v3/nao-existe'),
+    {},
+  )
+
+  assert.equal(naoExiste.status, 404)
+  assert.equal(naoExiste.headers.get('access-control-allow-origin'), '*')
+  const body = await naoExiste.json()
+  assert.match(body.error, /rota nao encontrada/)
+})
+
 /* ------------------------------------------------------------------ *
  * Integracao - servidor Node local + painel real
  * ------------------------------------------------------------------ */
