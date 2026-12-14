@@ -34,6 +34,7 @@ import {
   JOGOS_CATEGORY,
   embedprimeChannelsResponse,
   embedprimeHealthResponse,
+  isAdultCategory,
   embedprimeSourceUrl,
   fetchEmbedprimeCatalog,
   handleEmbedprimeRequest,
@@ -71,6 +72,13 @@ const CHANNELS_PAYLOAD = [
     slug: 'tvcultura',
     tipo: 'm3u8',
     player: 'https://embedprime.lat/e/?canal=tvcultura',
+  },
+  {
+    // Categoria adulta COM A GRAFIA ERRADA da API ("Abultos"): fora.
+    nome: 'Canal Proibido',
+    categoria: 'Canais | Abultos',
+    slug: 'canal-proibido',
+    player: 'https://embedprime.lat/e/?canal=canal-proibido',
   },
   {
     // Slug repetido: o primeiro ganha.
@@ -204,6 +212,21 @@ test('v2: categorias na ordem de aparicao, Jogos por ultimo', () => {
   assert.deepEqual(categories, ['Canais | Esportes', 'Canais | Abertos', 'Jogos'])
   assert.deepEqual(categoryOrder, ['Canais | Esportes', 'Canais | Abertos', 'Jogos'])
   assert.deepEqual(categoryLabels, {})
+})
+
+test('v2: categoria adulta com grafia errada (Abultos) fica fora', () => {
+  assert.equal(isAdultCategory('Canais | Abultos'), true)
+  assert.equal(isAdultCategory('Canais | Adultos'), true)
+  assert.equal(isAdultCategory('CANAIS: ADULTOS +18'), true)
+  assert.equal(isAdultCategory('Canais | Abertos'), false)
+  assert.equal(isAdultCategory('Jogos'), false)
+
+  // O filtro e so na categoria: canal de nome "adulto" em categoria
+  // normal continua no catalogo (a fixture nao cobre esse caso de
+  // proposito — a regra e a mesma do v3).
+  const { channels, categories } = mappedFixture()
+  assert.ok(!channels.some(channel => channel.slug === 'canal-proibido'))
+  assert.ok(!categories.some(category => /abult|adult/i.test(category)))
 })
 
 test('v2: sem jogos o catalogo sai so com canais', () => {

@@ -67,6 +67,23 @@ export const EMBEDPRIME_SOURCE_URL = 'https://embedprime.lat/'
 /** Categoria sintetica dos jogos de `/api/jogos`. */
 export const JOGOS_CATEGORY = 'Jogos'
 
+/**
+ * Categoria adulta pelo nome — incluindo a grafia errada da API.
+ *
+ * A lista traz `"Canais | Abultos"` (sic) em vez de "Adultos": sem o
+ * `abult` no padrão, a categoria passava pelo filtro. O teste é só no
+ * nome da categoria (nunca no nome do canal — "Adult Swim" fica).
+ */
+const ADULT_CATEGORY = /abult|adult|\+18/i
+
+/**
+ * @param {string} categoryName nome da categoria do canal
+ * @returns {boolean} true se a categoria deve ficar fora do catalogo
+ */
+export function isAdultCategory(categoryName) {
+  return ADULT_CATEGORY.test(String(categoryName || ''))
+}
+
 /** Prefixo publico das rotas v2. */
 export const EMBEDPRIME_PREFIX = '/v2'
 
@@ -176,6 +193,8 @@ export function mapEmbedprimeCatalog({ channelsPayload, gamesPayload } = {}) {
     if (!name || !slug || !href || seen.has(slug)) continue
 
     const category = cleanText(raw?.categoria) || 'Outros'
+    if (isAdultCategory(category)) continue
+
     seen.add(slug)
     noteCategory(category)
 
