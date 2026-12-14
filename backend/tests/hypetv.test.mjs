@@ -38,8 +38,10 @@ import {
   handleHypetvRequest,
   hypetvChannelsResponse,
   hypetvHealthResponse,
+  hypetvSourceUrl,
   mapHypetvCatalog,
   parseExcludedCategories,
+  parseHypetvCookie,
 } from '../hypetvApi.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -374,6 +376,63 @@ test('v3: erro HTTP do upstream e propagado', async () => {
   })
 
   await assert.rejects(fetchHypetvCatalog({ fetchImpl }), /HTTP 503/)
+})
+
+test('v3: source deriva da URL do painel configurada', () => {
+  assert.equal(hypetvSourceUrl(), HYPETV_SOURCE_URL)
+  assert.equal(
+    hypetvSourceUrl('http://acaidopt.org/player_api.php?username=u&password=p'),
+    'http://acaidopt.org/',
+  )
+  assert.equal(hypetvSourceUrl('url-invalida'), HYPETV_SOURCE_URL)
+})
+
+test('v3: parseHypetvCookie limpa o header vindo do ambiente', () => {
+  assert.equal(parseHypetvCookie('  hypetv_humano=abc; outro=1  '), 'hypetv_humano=abc; outro=1')
+  assert.equal(parseHypetvCookie(''), '')
+  assert.equal(parseHypetvCookie(undefined), '')
+})
+
+test('v3: cookie da sessao verificada vai no header do upstream', async () => {
+  const seen = []
+  const fetchImpl = async (url, init) => {
+    seen.push({ url: String(url), headers: init?.headers || {} })
+    if (String(url).includes('get_live_categories')) return jsonResponse(CATEGORIES_PAYLOAD)
+    return jsonResponse(STREAMS_PAYLOAD)
+  }
+
+  const catalog = await fetchHypetvCatalog({ fetchImpl, cookie: 'humano=verificado' })
+
+  assert.equal(catalog.channels.length, 3)
+  assert.equal(seen.length, 2)
+  for (const req of seen) assert.equal(req.headers.Cookie, 'humano=verificado')
+})
+
+test('v3: sem cookie configurado nenhum header Cookie sai', async () => {
+  const seen = []
+  const fetchImpl = async (url, init) => {
+    seen.push(init?.headers || {})
+    if (String(url).includes('get_live_categories')) return jsonResponse(CATEGORIES_PAYLOAD)
+    return jsonResponse(STREAMS_PAYLOAD)
+  }
+
+  await fetchHypetvCatalog({ fetchImpl, cookie: '' })
+
+  assert.ok(seen.length > 0)
+  for (const headers of seen) assert.equal(headers.Cookie, undefined)
+})
+
+test('v3: gate humano do painel vira erro nomeado (HYPETV_COOKIE)', async () => {
+  const fetchImpl = fakeFetch({
+    [HYPETV_STREAMS_URL]: {
+      ok: false,
+      status: 403,
+      json: async () => ({ error: 'Confirme que você é uma pessoa para continuar', humano: true }),
+    },
+    [HYPETV_CATEGORIES_URL]: CATEGORIES_PAYLOAD,
+  })
+
+  await assert.rejects(fetchHypetvCatalog({ fetchImpl, cookie: '' }), /HTTP 403.*HYPETV_COOKIE/)
 })
 
 /* ------------------------------------------------------------------ *

@@ -124,12 +124,12 @@ test('backend: rota desconhecida devolve 404 em JSON', async t => {
 })
 
 test('backend: com upstream invalido devolve 502 (sem cache)', async t => {
-  // O catalogo v2 (embedcanais) agora aceita override por env var.
-  const child = startBackend({ EMBEDCANAIS_SOURCE_URL: 'https://localhost:9/nao-existe' })
+  // O catalogo v2 (embedprime.lat) aceita override da base por env var.
+  const child = startBackend({ EMBEDPRIME_BASE_URL: 'https://localhost:9/nao-existe' })
   t.after(() => stop(child))
   assert.ok(await waitReady())
 
-  // V2 = embedcanais.online, entao e a rota /v2 que deve falhar.
+  // V2 = embedprime.lat, entao e a rota /v2 que deve falhar.
   const res = await fetch(`${BASE}/v2/channels`)
   assert.equal(res.status, 502)
   const body = await res.json()

@@ -1,9 +1,10 @@
 # Backend WebTV - proxy do catalogo
 
-Duas fontes de catalogo no mesmo backend (fontes invertidas em relacao ao contrato original):
+Tres fontes de catalogo no mesmo backend:
 
 - **v1:** consome a API JSON `https://api.reidoscanais.im/` (mesmo schema do catalogo, com CORS liberado).
-- **v2:** busca a listagem em `https://embedcanais.online/` (HTML raspado) e devolve o mesmo schema em `/v2`.
+- **v2:** consome a API JSON `https://embedprime.lat/` (`/api/canais` + `/api/jogos`) e devolve o mesmo schema em `/v2` (jogos como categoria `Jogos`).
+- **v3:** consome a lista IPTV de um painel Xtream (`player_api.php`) em `/v3` (`href` = stream HLS direto).
 
 - **Producao:** Netlify Functions em `netlify/functions/channels.mjs` (v1),
   `netlify/functions/channels-v2.mjs` (v2) e
@@ -14,9 +15,10 @@ Duas fontes de catalogo no mesmo backend (fontes invertidas em relacao ao contra
 - **Dev / container:** `backend/server.mjs` (Node puro, porta 8080)
 
 Os dois runtimes usam a **mesma logica** de rota/cache/CORS em
-`backend/reidoscanaisApi.mjs` (v1), `backend/catalogApi.mjs` (v2) e
-`backend/hypetvApi.mjs` (v3); o parser embedcanais e unico em
-`shared/parseEmbedcanais.mjs`.
+`backend/reidoscanaisApi.mjs` (v1), `backend/embedprimeApi.mjs` (v2) e
+`backend/hypetvApi.mjs` (v3); `backend/catalogApi.mjs` fica com a
+infraestrutura compartilhada (cache/CORS/UA) e o parser legado do
+embedcanais (ainda usado pelo snapshot do frontend).
 
 ## Por que existe
 
@@ -40,8 +42,8 @@ de CORS na saida) e resolve o problema de vez.
 | `GET /channels?fresh=1` | Ignora o cache e re-busca a API |
 | `GET /health` | Status do v1 (canais em cache, idade do cache) |
 | `GET /v2` | Catalogo v2 completo em JSON (atalho) |
-| `GET /v2/channels` | Catalogo v2 (embedcanais.online) em JSON |
-| `GET /v2/channels?fresh=1` | Ignora o cache e re-busca o site |
+| `GET /v2/channels` | Catalogo v2 (embedprime.lat) em JSON |
+| `GET /v2/channels?fresh=1` | Ignora o cache e re-busca a API |
 | `GET /v2/health` | Status do v2 |
 | `GET /v3` | Catalogo v3 completo em JSON (atalho) |
 | `GET /v3/channels` | Catalogo v3 (lista IPTV: `href` = stream HLS) em JSON |
@@ -76,34 +78,48 @@ de CORS na saida) e resolve o problema de vez.
 
 ## Catalogo v2 (`/v2`)
 
-Fonte: <https://embedcanais.online/> (HTML raspado, o mesmo parser de sempre).
-O catalogo v1 (`/channels`) passou a usar a API JSON publica
-<https://api.reidoscanais.im/>. O schema e **identico** nos dois, entao o app
-so troca a base:
+Fonte: API JSON publica do EmbedPrime - <https://embedprime.lat/api/canais>
+(canais) e <https://embedprime.lat/api/jogos> (jogos de futebol). Substituiu
+a raspagem de HTML do `embedcanais.online`. O schema e **identico** ao dos
+outros catalogos, entao o app so troca a base:
 
 ```
 https://webtv-api.netlify.app       -> catalogo v1 (api.reidoscanais.im)
-https://webtv-api.netlify.app/v2    -> catalogo v2 (embedcanais.online)
+https://webtv-api.netlify.app/v2    -> catalogo v2 (embedprime.lat)
 ```
 
 O app acrescenta `/channels` a base (`lib/apiUrl.ts`), logo o endpoint efetivo
 do v2 e `/v2/channels`.
 
-Mapeamento da API (v1) -> contrato:
+Mapeamento de `/api/canais` -> contrato:
 
 | Contrato | Origem |
 |---|---|
 | `id` | sequencial 1..N (ordem da API; o ranking usa a ordem) |
-| `slug` | `id` da API (ex.: `adultswim`) |
-| `name` | `name` |
-| `category` | `category` |
-| `href` | `embeds[0].embed_url` |
-| `image` | `logo_url` |
+| `slug` | `slug` (ex.: `bandsports`) |
+| `name` | `nome` |
+| `category` | `categoria` |
+| `href` | `player` (`https://embedprime.lat/e/?canal=...`) |
+| `image` | `logo` |
 | `iframe` | tag `<iframe>` montada a partir do `href` |
 
-Canais sem `embed_url` sao descartados. As categorias seguem
-`/channels/categories`; categorias presentes nos canais mas ausentes na lista
-entram no fim, em ordem alfabetica (mesma regra do parser v2).
+Canais sem `nome`, `slug` ou `player` sao descartados, assim como slugs
+repetidos (o primeiro ganha). As categorias seguem a ordem de aparicao na
+lista de canais.
+
+**Jogos como categoria.** Cada item de `/api/jogos` entra no catalogo como
+um item da categoria `Jogos`, anexada por ultimo:
+
+| Contrato | Origem (jogo) |
+|---|---|
+| `slug` | `game_slug` |
+| `name` | `<time1> x <time2>` |
+| `category` | `Jogos` (fixo) |
+| `href` | `player` (`https://embedprime.lat/e/?e=<game_slug>`) |
+| `image` | `capa1` (escudo do primeiro time) |
+
+A lista de jogos e dinamica (agenda do dia): se `/api/jogos` falhar ou vier
+vazia, o catalogo sai so com canais e sem a categoria `Jogos`.
 
 ## Catalogo v3 (`/v3`)
 
@@ -145,6 +161,21 @@ Notas do v3:
 - **Credencial configuravel.** A linha de acesso vem em `HYPETV_API_URL`
   (default: a linha publica do painel). Trocar painel, usuario ou senha nao
   exige mudanca de codigo.
+- **Verificacao humana (Turnstile) — `HYPETV_COOKIE`.** O painel passou a
+  exigir Cloudflare Turnstile (`api/humano`) nas rotas `/api/x/k/`: sem a
+  sessao verificada, o `player_api.php` responde 403
+  `{"error":"Confirme que você é uma pessoa para continuar","humano":true}`
+  para clientes de servidor (Node/NetlifyFunction), enquanto o navegador
+  resolve o widget e grava o cookie pela origem. O backend nao resolve o
+  desafio: o operador cola, em `HYPETV_COOKIE`, o header `Cookie:` completo
+  da **propria sessao verificada** (DevTools da pagina do painel apos passar
+  pela verificacao, aba Network/Application) e o servico o envia ao painel.
+  Sem a variavel, `/v3/channels` devolve 502 nomeando a causa; com cache
+  stale, devolve o catalogo antigo com `warning`. O cookie pode expirar ou
+  ser vinculado ao IP de origem — se o painel rotacionar a verificacao,
+  basta renovar a variavel na Netlify (sem rebuild de codigo). O playback ao
+  vivo tambem tem um gate separado no painel ("apoio via LivePix") para os
+  streams `live/`, fora do alcance do catalogo.
 - **Tamanho.** A lista tem ~1900 canais -> resposta de ~680 KB. O cache de
   10 min evita rebuscar a cada abertura do app.
 
@@ -161,14 +192,15 @@ Notas do v3:
 | Variavel | Padrao | Descricao |
 |---|---|---|
 | `PORT` | `8080` | Porta HTTP |
-| `EMBEDCANAIS_SOURCE_URL` | `https://embedcanais.online/` | Origem a consultar |
+| `EMBEDPRIME_BASE_URL` | `https://embedprime.lat` | Base da API do catalogo v2 (`/api/canais`, `/api/jogos`) |
 | `CACHE_TTL_MS` | `600000` | TTL do cache (10 min) |
 | `UPSTREAM_TIMEOUT_MS` | `15000` | Timeout da consulta ao site |
 | `HYPETV_API_URL` | linha publica do painel | URL do `player_api.php` (com usuario/senha na query) |
 | `HYPETV_EXCLUDE_CATEGORIES` | `86` | IDs de categoria fora do catalogo v3 |
+| `HYPETV_COOKIE` | *(vazio)* | Header `Cookie:` da sessao verificada no painel (ver nota Turnstile abaixo) |
 
-O catalogo v2 usa URLs fixas (`https://api.reidoscanais.im/channels` e
-`/channels/categories`); nao ha variavel de ambiente para a fonte v2.
+O catalogo v1 usa URLs fixas (`https://api.reidoscanais.im/channels` e
+`/channels/categories`); nao ha variavel de ambiente para a fonte v1.
 
 ## Rodar local
 
@@ -187,24 +219,27 @@ docker run -p 8080:8080 webtv-backend
 Set-Location ./backend
 node --test tests/server.test.mjs
 node --test tests/reidoscanais.test.mjs
+node --test tests/embedprime.test.mjs
+node --test tests/hypetv.test.mjs
 ```
 
 O v1 cobre `/health`, `/channels` com CORS, preflight `OPTIONS`, 404 e 502 com
-upstream invalido. O v2 cobre o mapeamento da API, cache (fresh/force/stale),
-roteamento de `/v2/*` e uma integracao real (marcada como skip se a API estiver
-fora do ar).
+upstream invalido. O v2 cobre o mapeamento de `/api/canais` e `/api/jogos`
+(categoria `Jogos`), cache (fresh/force/stale), roteamento de `/v2/*` e uma
+integracao real (marcada como skip se a API estiver fora do ar).
 
 ## Deploy no Netlify (producao)
 
 > **Status: no ar.** Projeto `webtv-api`, time `hellfiveosborn`.
-> URL publica: `https://webtv-api.netlify.app`. Mapeamento atual (invertido):
+> URL publica: `https://webtv-api.netlify.app`. Mapeamento atual:
 > - v1 (`/channels`, `/health`): fonte `api.reidoscanais.im` (API JSON).
-> - v2 (`/v2/channels`, `/v2/health`): fonte `embedcanais.online` (HTML raspado).
+> - v2 (`/v2/channels`, `/v2/health`): fonte `embedprime.lat` (API JSON; jogos como categoria `Jogos`).
+> - v3 (`/v3/channels`, `/v3/health`): fonte painel Xtream via `HYPETV_API_URL` (API JSON → stream HLS).
 
-As Functions sao `netlify/functions/channels.mjs` (v1) e
-`netlify/functions/channels-v2.mjs` (v2); o `netlify.toml` na raiz mapeia
-`/channels`, `/channels/*`, `/health`, `/v2` e `/v2/*`. Toda a logica vem de
-`backend/reidoscanaisApi.mjs` (v1) e `backend/catalogApi.mjs` (v2) (os mesmos modulos do
+As Functions sao `netlify/functions/channels.mjs` (v1),
+`netlify/functions/channels-v2.mjs` (v2) e `netlify/functions/channels-v3.mjs` (v3); o `netlify.toml` na raiz mapeia
+`/channels`, `/channels/*`, `/health`, `/v2`, `/v2/*`, `/v3` e `/v3/*`. Toda a logica vem de
+`backend/reidoscanaisApi.mjs` (v1), `backend/embedprimeApi.mjs` (v2) e `backend/hypetvApi.mjs` (v3) (os mesmos modulos do
 servidor Node), empacotada pelo esbuild do Netlify.
 
 ```powershell

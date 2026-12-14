@@ -47,7 +47,7 @@
   status = 200
   force = true
 
-# Catalogo v2 (fonte: api.reidoscanais.im).
+# Catalogo v2 (fonte: API JSON do embedprime.lat — canais + jogos).
 # `/v2` e `/v2/*` vao para a Function v2; o app usa `/v2/channels`.
 [[redirects]]
   from = "/v2"

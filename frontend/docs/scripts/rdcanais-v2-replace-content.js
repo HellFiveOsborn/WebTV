@@ -33,6 +33,22 @@
  * caracteres antes do JSON. O JSON tem `u` (URLs do m3u8), `s`, `t`,
  * `a` (hosts autorizados) e `tr` (trackers).
  *
+ * ## Players novos (genérico)
+ *
+ * O site alterna entre players diferentes por canal. Além do legado
+ * Clappr (`data-c`), o parent `rdcanais.pro` embute iframes de outros
+ * players, sem `data-c` nenhum:
+ *   - JWPlayer (`queijoquente.click`): setup inline com
+ *     `file:".../playlist_nova-a.m3u8?sjwt=..."`;
+ *   - Bitmovin (`caldodecana.fun`): config ofuscada em runtime,
+ *     manifesto **DASH** (`.mpd`) via rede.
+ * Para esses, o branch do player usa a captura genérica
+ * (`installGenericCapture`): observa fetch/XHR, a API do JW
+ * (`getPlaylist`), as performance entries e os scripts inline,
+ * ranqueia o manifesto (raiz/master > variante) e toca com Hls.js
+ * (`.m3u8`) ou dash.js (`.mpd`). O parent continua o mesmo: encontra
+ * o iframe fullscreen e retransmite eventos/aposta.
+ *
  * ## Contrato
  *
  * - Eventos: `player:ready`, `player:loaded`, `player:play`, `player:pause`,
@@ -46,7 +62,7 @@
 
   console.log('[WebTV rdcanais v2] SCRIPT START hostname=' + location.hostname + ' href=' + location.href);
 
-  var SCRIPT_VERSION = '2.2.0';
+  var SCRIPT_VERSION = '2.3.0';
   var MARKER = '__webtv_rdcanais_v2';
   var VIDEO_ID = 'webtv-rdcanais-video';
   var CAPTURE_TIMEOUT_MS = 20000;
@@ -70,6 +86,10 @@
     'https://unpkg.com/hls.js@1.5.13/dist/hls.min.js',
     'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js'
   ];
+  var DASH_CDNS = [
+    'https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js',
+    'https://unpkg.com/dashjs@4.7.4/dist/dash.all.min.js'
+  ];
 
   /**
    * Hosts do player legado (iframe com `#player[data-c]`).
@@ -82,6 +102,17 @@
    * que é estável entre as rotações. Ver `watchLegacyPlayer()`.
    */
   var PLAYER_HOSTS = {
+    'temperosdatia.site': true,
+    'mastruzcomleite.site': true,
+    'queijoquente.click': true,
+    'caldodecana.fun': true
+  };
+
+  /**
+   * Hosts com o player legado Clappr (`#player[data-c]`). Os demais
+   * hosts do player (JWPlayer/Bitmovin) usam a captura genérica.
+   */
+  var LEGACY_PLAYER_HOSTS = {
     'temperosdatia.site': true,
     'mastruzcomleite.site': true
   };
@@ -109,6 +140,8 @@
     'embedzaum.st': true,
     'www.rdcanais.cc': true,
     'www.embedzaum.st': true,
+    'rdcanais.pro': true,
+    'www.rdcanais.pro': true,
     // Domínios de redirecionamento de anúncio (intercepta antes do landing)
     'ay267.com': true,
     'www.ay267.com': true,
@@ -283,6 +316,33 @@
     };
   }
 
+  function createDashLoader() {
+    var loaded = false;
+    return function loadDash(done) {
+      if (loaded && window.dashjs) {
+        done(true);
+        return;
+      }
+      var index = 0;
+      function next() {
+        if (index >= DASH_CDNS.length) {
+          done(false);
+          return;
+        }
+        var url = DASH_CDNS[index++];
+        loadScriptOnce(url, 12000, function (ok) {
+          if (ok && window.dashjs) {
+            loaded = true;
+            done(true);
+          } else {
+            next();
+          }
+        });
+      }
+      next();
+    };
+  }
+
   function throttle(fn, ms) {
     var last = 0;
     var timer = null;
@@ -355,7 +415,7 @@
   // PLAYER (iframe do host do player, document-start)
   // ─────────────────────────────────────────────────────────────────
 
-  function startPlayer() {
+  function startPlayer(generic) {
     var markerKey = MARKER + '_v' + SCRIPT_VERSION;
     if (window[markerKey]) return;
     for (var k in window) {
@@ -372,6 +432,9 @@
     var state = {
       raw: null,
       json: null,
+      generic: !!generic,
+      dash: null,
+      _releaseGeneric: null,
       urls: [],
       sourceIndex: 0,
       video: null,
@@ -390,6 +453,7 @@
     };
 
     var loadHls = createHlsLoader();
+    var loadDash = createDashLoader();
 
     function postPlayerEvent(name, payload) {
       var message = {
@@ -507,6 +571,24 @@
     }
 
     function getQualityLevels() {
+      if (state.dash) {
+        try {
+          var infos = state.dash.getBitrateInfoListFor('video') || [];
+          var dout = [{ index: 0, label: 'Auto', height: 0, width: 0, bitrate: 0 }];
+          for (var di = 0; di < infos.length; di++) {
+            var info = infos[di];
+            var bitrate = info.bitrate || info.bandwidth || 0;
+            dout.push({
+              index: di + 1,
+              label: info.height ? info.height + 'p' : Math.round(bitrate / 1000) + 'k',
+              height: info.height || 0,
+              width: info.width || 0,
+              bitrate: bitrate
+            });
+          }
+          return dout;
+        } catch (e) {}
+      }
       var hls = state.hls;
       if (!hls || !hls.levels) return [{ index: 0, label: 'Auto', height: 0, width: 0, bitrate: 0 }];
       var out = [{ index: 0, label: 'Auto', height: 0, width: 0, bitrate: 0 }];
@@ -527,7 +609,16 @@
       var video = state.video || document.getElementById(VIDEO_ID);
       var hls = state.hls;
       var current = 0;
-      if (hls && hls.currentLevel !== undefined) {
+      if (state.dash) {
+        try {
+          current =
+            state.dash.getAutoSwitchQualityFor && state.dash.getAutoSwitchQualityFor('video')
+              ? 0
+              : state.dash.getQualityFor('video') + 1;
+        } catch (e) {
+          current = 0;
+        }
+      } else if (hls && hls.currentLevel !== undefined) {
         current = hls.currentLevel === -1 ? 0 : hls.currentLevel + 1;
       }
       if (!video) {
@@ -565,6 +656,13 @@
           state.hls.destroy();
         } catch (e) {}
         state.hls = null;
+      }
+      if (state.dash) {
+        try {
+          if (typeof state.dash.destroy === 'function') state.dash.destroy();
+          else if (typeof state.dash.reset === 'function') state.dash.reset();
+        } catch (e) {}
+        state.dash = null;
       }
     }
 
@@ -651,6 +749,14 @@
       }
 
       destroyHls();
+      if (state._releaseGeneric) {
+        try { state._releaseGeneric(); } catch (e) {}
+        state._releaseGeneric = null;
+      }
+      if (/\.mpd(\?|#|$)/i.test(url)) {
+        startDashPlayback(url);
+        return;
+      }
       hideError();
       setStatus('conectando...');
 
@@ -747,10 +853,59 @@
       });
     }
 
+    function startDashPlayback(url) {
+      var video = state.video || document.getElementById(VIDEO_ID);
+      if (!video) {
+        showFatal('Player não inicializado.');
+        return;
+      }
+      hideError();
+      setStatus('conectando...');
+
+      loadDash(function (ok) {
+        if (!ok || !window.dashjs) {
+          showFatal('Falha ao carregar dash.js.');
+          postPlayerEvent('player:error', { message: 'dash.js load failed' });
+          return;
+        }
+        var player = window.dashjs.MediaPlayer().create();
+        state.dash = player;
+        try {
+          player.initialize(video, url, true);
+        } catch (e) {
+          showFatal('Stream indisponível (DASH).');
+          postPlayerEvent('player:error', { message: String(e) });
+          return;
+        }
+        var events = window.dashjs.MediaPlayer.events;
+        if (events) {
+          player.on(events.MANIFEST_LOADED, function () {
+            state.ready = true;
+            hideError();
+            postPlayerEvent('player:loaded', {
+              url: url,
+              isLive: true,
+              source: 'dash.js',
+              sourceIndex: state.sourceIndex
+            });
+            postPlayerEvent('player:ready', getStatus());
+            tryPlay();
+          });
+          player.on(events.ERROR, function (e) {
+            log('dash error', e && e.error ? e.error.message : e);
+            if (!state.ready) {
+              showFatal('Stream indisponível (DASH).');
+              postPlayerEvent('player:error', { message: 'dash error', code: 'dash', url: url });
+            }
+          });
+        }
+      });
+    }
+
     function buildPlayer() {
       if (state.destroyed) return;
       var json = state.json;
-      if (!json || !state.urls.length) {
+      if (!state.urls.length) {
         showFatal('Stream não encontrado.');
         return;
       }
@@ -941,17 +1096,98 @@
         state.video.addEventListener('click', toggleChannelInfo);
         state.video.addEventListener('touchstart', toggleChannelInfo);
       }
-      // Tecla OK do controle: Enter (13), DPAD_CENTER (23), KEYCODE_ENTER (66).
-      // Espaco (32) tambem abre (era o comportamento anterior deste script).
-      var KEY_INFO = [13, 23, 66, 32];
+      // Teclado do controle (mesma convenção do player simples do
+      // EmbedDeCanais): OK/Enter alterna a faixa de informações,
+      // Espaço/MediaPlayPause/VideoPlay alternam play/pause, Back
+      // fecha o canal no app.
+      var BACK_KEY_NAMES = ['Escape', 'Backspace', 'BrowserBack', 'GoBack'];
+      var BACK_KEY_CODES = [4, 166];
+
+      function isBackKey(event) {
+        if (!event) return false;
+        if (BACK_KEY_NAMES.indexOf(event.key) !== -1) return true;
+        return BACK_KEY_CODES.indexOf(event.keyCode) !== -1;
+      }
+
+      function closeChannelToApp() {
+        var raw = window.__webtv_channel_info || {};
+        var channelId = String(
+          raw.id ||
+            (state.channelInfo && state.channelInfo.id) ||
+            window.__webtvActiveChannelId ||
+            ''
+        ).trim();
+        var channelName = String(
+          raw.name ||
+            (state.channelInfo && state.channelInfo.name) ||
+            window.__webtvActiveChannelName ||
+            channelInfo().name ||
+            ''
+        ).trim();
+        var payload = { channelId: channelId, channelName: channelName, timestamp: Date.now() };
+        postPlayerEvent('channel:closing', payload);
+        var channelApi = window.WebTV && window.WebTV.channel;
+        if (channelApi && !channelApi.activeId && channelId) {
+          channelApi.activeId = channelId;
+          channelApi.activeName = channelName;
+        }
+        var closed = false;
+        if (channelApi && typeof channelApi.close === 'function' && channelApi.activeId) {
+          try {
+            channelApi.close();
+            closed = true;
+          } catch (e) {}
+        }
+        if (!closed && window.WebTVBridge) {
+          var json = JSON.stringify(payload);
+          try {
+            if (typeof window.WebTVBridge.onPlayerClosed === 'function') {
+              window.WebTVBridge.onPlayerClosed(json);
+              closed = true;
+            } else if (typeof window.WebTVBridge.onChannelClosed === 'function') {
+              window.WebTVBridge.onChannelClosed(json);
+              closed = true;
+            }
+          } catch (e) {}
+        }
+        postPlayerEvent('player:closed', payload);
+        postPlayerEvent('channel:close', payload);
+        return closed;
+      }
+
+      var KEY_INFO = [13, 23, 66];
+      var KEY_PLAY_PAUSE = [32, 179, 415];
       window.addEventListener('keydown', function (e) {
         var active = document.activeElement;
         var tag = (active && active.tagName || '').toLowerCase();
-        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        var editable =
+          tag === 'input' ||
+          tag === 'textarea' ||
+          tag === 'select' ||
+          !!(active && active.isContentEditable);
+
+        if (isBackKey(e)) {
+          if (e.key === 'Backspace' && editable) return;
+          var closed = closeChannelToApp();
+          if (closed) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+          return;
+        }
+
+        if (editable) return;
+
         if (KEY_INFO.indexOf(e.keyCode) !== -1 || e.key === 'Enter') {
           e.preventDefault();
           toggleChannelInfo();
+          return;
         }
+        if (KEY_PLAY_PAUSE.indexOf(e.keyCode) === -1) return;
+        e.preventDefault();
+        if (!state.video) return;
+        if (state.video.paused) unlockAudio();
+        else state.video.pause();
       });
 
       startPlayback(state.urls[state.sourceIndex]);
@@ -1044,6 +1280,10 @@
     }
 
     function installCapture() {
+      if (state.generic) {
+        installGenericCapture();
+        return;
+      }
       if (captureDataC()) return;
 
       try {
@@ -1064,14 +1304,192 @@
       state.captureDeadline = setTimeout(function () {
         if (state.raw) return;
         cleanupCapture();
-        postPlayerEvent('player:error', { message: 'data-c capture timeout' });
-        whenDocumentReady(function () {
-          showFatal('Não foi possível ler o player (data-c).');
-        });
+        // Sem data-c: pode ser player novo (JWPlayer/Bitmovin) em host
+        // legado — tenta a captura genérica antes de falhar.
+        log('data-c timeout: tentando captura generica');
+        state.generic = true;
+        installGenericCapture();
       }, CAPTURE_TIMEOUT_MS);
     }
 
     // ─── API do player (dentro do iframe) ───────────────────────────
+
+    // ─── Captura generica (JWPlayer / Bitmovin / player novo) ──────
+    //
+    // Players sem `#player[data-c]`: a URL do manifesto só existe na
+    // rede (provider HLS do JW via XHR, Bitmovin via fetch) ou na API
+    // da instância (JW `getPlaylist`). Observamos as quatro fontes e
+    // ranqueamos os candidatos (raiz/master > DASH > variante).
+
+    function rankManifest(u) {
+      var s = String(u || '').toLowerCase();
+      if (/\.mpd(\?|#|$)/.test(s)) return 50;
+      if (/\/index\.m3u8(\?|#|$)/.test(s)) return 100;
+      if (/playlist_nova|master|\/playlist\.m3u8(\?|#|$)/.test(s)) return 90;
+      if (/playlist-\d+p|mono\.ts|tracks-|_audio|chunk|alternative/.test(s)) return 10;
+      if (/\.m3u8(\?|#|$)/.test(s)) return 60;
+      return 0;
+    }
+
+    function installGenericCapture() {
+      var finished = false;
+      var best = null; // {url, rank}
+      var origFetch = window.fetch;
+      var origOpen = XMLHttpRequest.prototype.open;
+      var origSend = XMLHttpRequest.prototype.send;
+      var blocked = false;
+      var pollTimer = null;
+      var deadlineTimer = null;
+
+      function isMedia(u) {
+        var s = String(u || '');
+        return /\.(m3u8|mpd|ts|m4s|mp4|aac|vtt)(\?|#|$)/i.test(s) || /\/hls\//i.test(s);
+      }
+
+      function consider(u) {
+        var s = String(u || '');
+        var rank = rankManifest(s);
+        if (!rank) return;
+        if (!best || rank > best.rank) best = { url: s, rank: rank };
+      }
+
+      function restoreNet() {
+        try { window.fetch = origFetch; } catch (e) {}
+        try {
+          XMLHttpRequest.prototype.open = origOpen;
+          XMLHttpRequest.prototype.send = origSend;
+        } catch (e) {}
+      }
+
+      state._releaseGeneric = function () {
+        blocked = false;
+        restoreNet();
+      };
+
+      try {
+        window.fetch = function (input, init) {
+          var u = '';
+          try { u = typeof input === 'string' ? input : (input && input.url) || ''; } catch (e) {}
+          consider(u);
+          if (blocked && isMedia(u)) {
+            return Promise.reject(new DOMException('Blocked by WebTV', 'AbortError'));
+          }
+          return origFetch.apply(this, arguments);
+        };
+        XMLHttpRequest.prototype.open = function (method, url) {
+          try { this.__webtv_gen_url = String(url || ''); } catch (e) {}
+          consider(url);
+          return origOpen.apply(this, arguments);
+        };
+        XMLHttpRequest.prototype.send = function () {
+          try {
+            var u = this.__webtv_gen_url || '';
+            if (blocked && isMedia(u)) {
+              try { this.abort(); } catch (e) {}
+              return undefined;
+            }
+          } catch (e) {}
+          return origSend.apply(this, arguments);
+        };
+      } catch (e) {}
+
+      function teardownOriginals() {
+        try {
+          var media = document.querySelectorAll('video, audio');
+          for (var i = 0; i < media.length; i++) {
+            try { media[i].pause(); } catch (e) {}
+          }
+        } catch (e) {}
+        // JWPlayer: destrói a instância conhecida pelo id do container.
+        // Bitmovin: a instância vive no escopo do script do site; o
+        // bloqueio de rede + a troca do DOM encerram o pipeline dela.
+        try {
+          if (typeof window.jwplayer === 'function') {
+            var inst = window.jwplayer('player');
+            if (inst && typeof inst.remove === 'function') inst.remove();
+          }
+        } catch (e) {}
+      }
+
+      function cleanupGeneric() {
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        if (deadlineTimer) { clearTimeout(deadlineTimer); deadlineTimer = null; }
+      }
+
+      function finish(found) {
+        if (finished) return;
+        finished = true;
+        cleanupGeneric();
+        log('stream generico encontrado (rank ' + found.rank + ')', found.url);
+        killPlayerScripts();
+        teardownOriginals();
+        blocked = true;
+        state.json = {};
+        state.urls = [found.url];
+        whenDocumentReady(buildPlayer);
+      }
+
+      function tryJwApi() {
+        try {
+          if (typeof window.jwplayer !== 'function') return;
+          var inst = window.jwplayer('player');
+          if (!inst) return;
+          var pl = inst.getPlaylist ? inst.getPlaylist() : null;
+          if (pl && pl.length && pl[0] && pl[0].sources) {
+            for (var i = 0; i < pl[0].sources.length; i++) {
+              if (pl[0].sources[i] && pl[0].sources[i].file) consider(pl[0].sources[i].file);
+            }
+          }
+          var cfg = inst.getConfig ? inst.getConfig() : null;
+          if (cfg && cfg.file) consider(cfg.file);
+        } catch (e) {}
+      }
+
+      function tryPerformance() {
+        try {
+          var entries = performance.getEntriesByType('resource') || [];
+          for (var i = 0; i < entries.length; i++) consider(entries[i].name);
+        } catch (e) {}
+      }
+
+      function tryInline() {
+        try {
+          var scripts = document.querySelectorAll('script');
+          for (var i = 0; i < scripts.length; i++) {
+            var t = scripts[i].textContent || '';
+            if (t.indexOf('__webtv_rdcanais_v2') !== -1) continue;
+            var m = t.match(/['"]\s*(https?:\/\/[^'"]*\.(?:m3u8|mpd)(?:\?[^'"]*)?)/gi);
+            if (m) {
+              for (var j = 0; j < m.length; j++) consider(m[j].replace(/^['"]\s*/, ''));
+            }
+          }
+        } catch (e) {}
+      }
+
+      function poll() {
+        if (finished) return;
+        tryJwApi();
+        tryPerformance();
+        tryInline();
+        if (best && best.rank >= 90) finish(best);
+      }
+
+      pollTimer = setInterval(poll, 200);
+      poll();
+      deadlineTimer = setTimeout(function () {
+        if (finished) return;
+        if (best) {
+          finish(best);
+          return;
+        }
+        cleanupGeneric();
+        restoreNet();
+        postPlayerEvent('player:error', { message: 'stream nao detectado (player generico)' });
+        whenDocumentReady(function () {
+          showFatal('Não foi possível detectar o stream do player.');
+        });
+      }, CAPTURE_TIMEOUT_MS);
+    }
 
     var playerAPI = {
       play: function () {
@@ -1164,11 +1582,37 @@
       quality: {
         getLevels: getQualityLevels,
         getCurrent: function () {
+          if (state.dash) {
+            try {
+              return state.dash.getAutoSwitchQualityFor('video')
+                ? 0
+                : state.dash.getQualityFor('video') + 1;
+            } catch (e) {
+              return 0;
+            }
+          }
           var hls = state.hls;
           if (!hls || hls.currentLevel === undefined) return 0;
           return hls.currentLevel === -1 ? 0 : hls.currentLevel + 1;
         },
         set: function (index) {
+          if (state.dash) {
+            try {
+              if (index === 0) {
+                state.dash.setAutoSwitchQualityFor('video', true);
+              } else {
+                state.dash.setAutoSwitchQualityFor('video', false);
+                state.dash.setQualityFor('video', index - 1);
+              }
+              postPlayerEvent('player:quality:changed', {
+                quality: index,
+                levels: getQualityLevels()
+              });
+              return true;
+            } catch (e) {
+              return false;
+            }
+          }
           var hls = state.hls;
           if (!hls) return false;
           try {
@@ -2027,9 +2471,10 @@
    *
    * ## Por que é silencioso
    *
-   * O player novo (JWPlayer) usa `<div id="player">` **sem** `data-c`.
-   * Numa página que não é o player, nada acontece: sem overlay de erro
-   * e sem evento `player:error` - só silêncio.
+   * Numa página que não é player nenhum, nada acontece: sem overlay
+   * de erro e sem evento `player:error` - só silêncio. Se aparecer
+   * player novo (JWPlayer/Bitmovin, sem `data-c`), o branch genérico
+   * assume (`startPlayer(true)` + `installGenericCapture`).
    */
   function watchLegacyPlayer() {
     var deadline = now() + LEGACY_WATCH_TIMEOUT_MS;
@@ -2043,6 +2488,26 @@
       } catch (e) {
         return false;
       }
+    }
+
+    // Player novo (JWPlayer/Bitmovin) em host rotativo desconhecido:
+    // container #player sem data-c + lib do player presente, ou a
+    // lib do Bitmovin com um <video> já montado.
+    function hasGenericPlayer() {
+      try {
+        var hasJwLib =
+          typeof window.jwplayer === 'function' ||
+          !!document.querySelector('script[src*="jwplayer" i]');
+        if (hasJwLib && document.querySelector('#player')) return true;
+        if (window.bitmovin) return true;
+        if (
+          document.querySelector('script[src*="bitmovin" i]') &&
+          document.querySelector('video')
+        ) {
+          return true;
+        }
+      } catch (e) {}
+      return false;
     }
 
     function cleanup() {
@@ -2060,12 +2525,17 @@
       if (started) return;
       started = true;
       cleanup();
-      log('player legado detectado em', location.hostname);
-      startPlayer();
+      if (hasLegacyPlayer()) {
+        log('player legado detectado em', location.hostname);
+        startPlayer(false);
+      } else {
+        log('player generico detectado em', location.hostname);
+        startPlayer(true);
+      }
     }
 
     timer = setInterval(function () {
-      if (hasLegacyPlayer()) {
+      if (hasLegacyPlayer() || hasGenericPlayer()) {
         begin();
         return;
       }
@@ -2074,7 +2544,7 @@
 
     try {
       observer = new MutationObserver(function () {
-        if (hasLegacyPlayer()) begin();
+        if (hasLegacyPlayer() || hasGenericPlayer()) begin();
       });
       observer.observe(document.documentElement || document, {
         childList: true,
@@ -2091,7 +2561,7 @@
   log('BOOTSTRAP host=' + host + ' PLAYER_HOSTS=' + Object.keys(PLAYER_HOSTS).join(',') + ' PARENT_HOSTS=' + Object.keys(PARENT_HOSTS).join(','));
   if (PLAYER_HOSTS[host]) {
     log('-> starting PLAYER branch');
-    startPlayer();
+    startPlayer(!LEGACY_PLAYER_HOSTS[host]);
   } else if (PARENT_HOSTS[host]) {
     log('-> starting PARENT branch');
     startParent();

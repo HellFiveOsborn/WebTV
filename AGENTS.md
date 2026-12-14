@@ -316,10 +316,12 @@ hls.config.fetchSetup = function(input, init) {
 };
 ```
 
-**6. TDD com Edge CDP + Node Playwright**
-```bash
-# 1. Iniciar Edge com remote debugging (em background)
-& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --remote-debugging-port=9333 about:blank
+**6. TDD com Brave CDP + Node Playwright** (preferir **Brave** sempre; Edge só como fallback se o Brave não estiver instalado)
+```powershell
+# 1. Iniciar Brave com remote debugging em perfil temporário dedicado
+#    (perfil separado evita delegar para a instância já aberta do usuário,
+#    que foi lançada sem a porta de debug e ignora o flag)
+& "C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe" --remote-debugging-port=9333 --remote-debugging-address=127.0.0.1 --user-data-dir="$env:TEMP\brave-cdp-test" --no-first-run about:blank
 
 # 2. Rodar teste
 $env:CDP_URL = "http://127.0.0.1:9333"

@@ -7,16 +7,17 @@
  *
  * Mapeamento atual das fontes:
  *   - v1 (/channels) -> API JSON `api.reidoscanais.im`.
- *   - v2 (/v2)       -> HTML raspado de `embedcanais.online`.
+ *   - v2 (/v2)       -> API JSON `embedprime.lat` (`/api/canais` + `/api/jogos`).
+ *   - v3 (/v3)       -> API JSON do painel IPTV (`player_api.php`).
  *
- * Os dois catalogos usam o mesmo schema.
+ * Os catalogos usam o mesmo schema.
  *
  * ## Rotas
  *
  *   GET /channels          -> catalogo v1 (api.reidoscanais.im)
  *   GET /channels?fresh=1  -> ignora cache e re-busca a API
  *   GET /health            -> status do servico
- *   GET /v2                -> catalogo v2 (embedcanais.online)
+ *   GET /v2                -> catalogo v2 (embedprime.lat)
  *   GET /v2/channels       -> catalogo v2 (endpoint que o app monta)
  *   GET /v2/health         -> status do catalogo v2
  *   GET /v3                -> catalogo v3 (lista IPTV: stream direto)
@@ -25,7 +26,9 @@
  *   OPTIONS *              -> preflight (204 + headers CORS)
  *
  * ## A logica de rota esta em `backend/reidoscanaisApi.mjs` (v1),
- * ## `backend/catalogApi.mjs` (v2) e `backend/hypetvApi.mjs` (v3)
+ * ## `backend/embedprimeApi.mjs` (v2) e `backend/hypetvApi.mjs` (v3).
+ * ## `backend/catalogApi.mjs` fica com a infraestrutura
+ * ## compartilhada (cache/CORS/UA) e o parser legado do embedcanais.
  *
  * Os mesmos modulos sao usados pelas Netlify Functions
  * (`netlify/functions/`), que sao o runtime de producao. Compartir evita
@@ -36,12 +39,13 @@
  */
 
 import { createServer } from 'node:http'
-import { createCatalogCache, handleRequest } from './catalogApi.mjs'
+import { createCatalogCache } from './catalogApi.mjs'
+import { EMBEDPRIME_BASE_URL, handleEmbedprimeRequest } from './embedprimeApi.mjs'
 import { handleReidoscanaisRequest } from './reidoscanaisApi.mjs'
 import { handleHypetvRequest, parseExcludedCategories } from './hypetvApi.mjs'
 
 const PORT = Number(process.env.PORT || 8080)
-const SOURCE_URL = process.env.EMBEDCANAIS_SOURCE_URL || 'https://embedcanais.online/'
+const SOURCE_URL = EMBEDPRIME_BASE_URL
 const CACHE_TTL_MS = Number(process.env.CACHE_TTL_MS || 10 * 60 * 1000)
 const UPSTREAM_TIMEOUT_MS = Number(process.env.UPSTREAM_TIMEOUT_MS || 15000)
 
@@ -69,15 +73,12 @@ const server = createServer(async (req, res) => {
       const isV2 = url.pathname === '/v2' || url.pathname.startsWith('/v2/')
 
       result = isV2
-        ? await handleRequest({
+        ? await handleEmbedprimeRequest({
             method: req.method || 'GET',
             url,
             cache: v2Cache,
-            sourceUrl: SOURCE_URL,
-            ttlMs: CACHE_TTL_MS,
             timeoutMs: UPSTREAM_TIMEOUT_MS,
-            channelsPaths: new Set(['/v2', '/v2/channels']),
-            healthPaths: new Set(['/v2/health']),
+            baseUrl: SOURCE_URL,
           })
         : await handleReidoscanaisRequest({
             method: req.method || 'GET',

@@ -9,17 +9,26 @@
  *   2. PLAYER (iframe): captura o `data-c` em document-start, remove os
  *      scripts do Clappr/P2P e monta o Hls.js.
  *
+ * O site alterna o player por canal: além do legado Clappr (`data-c`),
+ * os parents `rdcanais.pro` embutem JWPlayer (HLS) e Bitmovin (DASH).
+ * O branch genérico descobre o manifesto pela rede/API/performance e
+ * toca com Hls.js (`.m3u8`) ou dash.js (`.mpd`).
+ *
  * Em produção o branch do player é injetado via
  * `WebViewCompat.addDocumentStartJavaScript`. Aqui usamos `page.addInitScript`,
  * que executa no document-start de todos os frames da página — mesmo efeito.
  *
  * Critérios:
  *   - o parent encontra o iframe e `window.WebTV.player.getStatus()` responde;
- *   - o iframe captura o `data-c`, NÃO tem `window.Clappr` e tem `<video>`;
- *   - o Hls.js carrega o manifesto e buffers de vídeo (`ready` + `buffered`).
+ *   - o iframe captura o stream (data-c ou genérico), NÃO tem `window.Clappr`
+ *     e tem `<video>`;
+ *   - o player carrega o manifesto certo (m3u8/mpd) e buffers (`ready` + `buffered`).
  *
- * Run with: node tests/rdcanais-v2.test.mjs
- * Requires: Edge running with --remote-debugging-port=9333
+ * Run (prefer Brave; Edge only as fallback — see AGENTS.md):
+ *   & "C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe" `
+ *     --remote-debugging-port=9333 --remote-debugging-address=127.0.0.1 `
+ *     --user-data-dir="$env:TEMP\brave-cdp-test" --no-first-run about:blank
+ *   $env:CDP_URL = "http://127.0.0.1:9333"; node tests/rdcanais-v2.test.mjs
  */
 
 import { chromium } from 'playwright-core';
@@ -40,15 +49,31 @@ const TARGETS = [
     label: 'temperos',
     parentUrl: 'https://rdcanais.cc/adultswim',
     playerHost: 'temperosdatia.site',
+    manifest: 'm3u8',
   },
   {
     label: 'mastruz',
     parentUrl: 'https://embedzaum.st/espn',
     playerHost: 'mastruzcomleite.site',
+    manifest: 'm3u8',
+  },
+  {
+    // Player novo JWPlayer (HLS) via parent rdcanais.pro.
+    label: 'bandnews-jw',
+    parentUrl: 'https://rdcanais.pro/bandnews',
+    playerHost: 'queijoquente.click',
+    manifest: 'm3u8',
+  },
+  {
+    // Player novo Bitmovin (DASH) via parent rdcanais.pro.
+    label: 'bis-dash',
+    parentUrl: 'https://rdcanais.pro/bis',
+    playerHost: 'caldodecana.fun',
+    manifest: 'mpd',
   },
 ];
 
-const WAIT_MS = Number(process.env.WAIT_MS || 15000);
+const WAIT_MS = Number(process.env.WAIT_MS || 30000);
 
 function log(msg) {
   process.stdout.write(`[test] ${msg}\n`);
@@ -108,6 +133,7 @@ async function inspectPlayer(frame) {
       marker: window.__webtv_rdcanais_v2 || null,
       clappr: typeof window.Clappr,
       hls: typeof window.Hls,
+      dashjs: typeof window.dashjs,
       video: video
         ? {
             readyState: video.readyState,
@@ -165,7 +191,11 @@ async function runCase(file, target) {
       // frame navegando/reload: tenta de novo
       continue;
     }
-    if (player.video && player.video.readyState >= 2 && player.status && player.status.ready) {
+    const videoOk =
+      player.video &&
+      (player.video.readyState >= 2 ||
+        (target.manifest === 'mpd' && player.video.videoWidth > 0));
+    if (videoOk && player.status && player.status.ready) {
       break;
     }
   }
@@ -194,7 +224,10 @@ async function runCase(file, target) {
     if (player.clappr !== 'undefined') problems.push('Clappr ainda carregou');
     if (!player.video) problems.push('<video> do WebTV ausente');
     else {
-      if (player.video.readyState < 2) {
+      // DASH/MSE pode ficar em readyState=1 mesmo tocando (frames em
+      // videoWidth) — aceita quando ha dimensao de video decodificada.
+      const dashOk = target.manifest === 'mpd' && player.video.videoWidth > 0;
+      if (player.video.readyState < 2 && !dashOk) {
         problems.push(`video readyState=${player.video.readyState}`);
       }
       if (player.video.error) problems.push(`video error=${player.video.error}`);
@@ -203,6 +236,14 @@ async function runCase(file, target) {
       problems.push(`player status não ready: ${JSON.stringify(player.status)}`);
     } else if (!(player.status.buffered > 0)) {
       problems.push(`sem buffer (buffered=${player.status.buffered})`);
+    }
+    const finalUrl = (player.status && player.status.url) || '';
+    const needle = target.manifest === 'mpd' ? '.mpd' : '.m3u8';
+    if (!finalUrl.includes(needle)) {
+      problems.push(`url final inesperada (${finalUrl}) — esperado manifesto ${needle}`);
+    }
+    if (target.manifest === 'mpd' && player.dashjs !== 'object') {
+      problems.push(`dash.js não carregou (typeof=${player.dashjs})`);
     }
   }
 

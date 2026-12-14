@@ -48,6 +48,16 @@
  * Ela e configuravel por ambiente (`HYPETV_API_URL`) para o painel poder
  * ser trocado sem rebuild do codigo.
  *
+ * ## Verificacao humana (Turnstile)
+ *
+ * O painel passou a exigir Cloudflare Turnstile (`api/humano`) nas rotas
+ * `/api/x/k/`: cliente de servidor sem a sessao verificada recebe 403
+ * `{"error":"Confirme que você é uma pessoa...","humano":true}` (o
+ * navegador resolve o widget e grava o cookie; ver `parseHypetvCookie`).
+ * A correcao aqui e operacional, nao quebra-gate: `HYPETV_COOKIE` recebe
+ * o header Cookie da sessao verificada do operador e o backend o envia
+ * ao painel. Sem ela, o erro nomeia a causa em vez de um 403 generico.
+ *
  * ## Rotas
  *
  *   GET /v3                -> catalogo completo (JSON)
@@ -66,8 +76,23 @@ export { CORS_HEADERS, USER_AGENT }
 /** Cache do catalogo, para as Functions nao importarem a infraestrutura. */
 export { createCatalogCache as createV3CatalogCache }
 
-/** Origem exibida no campo `source` da resposta (host do painel). */
+/** Origem exibida no campo `source` da resposta (host do painel padrao). */
 export const HYPETV_SOURCE_URL = 'https://hypetvbr.com/'
+
+/**
+ * Origem exibida no campo `source`, derivada da URL do painel em uso
+ * (`HYPETV_API_URL`): trocar o painel por ambiente reflete no catalogo.
+ *
+ * @param {string} [apiUrl] linha do painel (default: `HYPETV_API_URL`)
+ * @returns {string}
+ */
+export function hypetvSourceUrl(apiUrl = HYPETV_API_URL) {
+  try {
+    return new URL(apiUrl).origin + '/'
+  } catch {
+    return HYPETV_SOURCE_URL
+  }
+}
 
 /**
  * Endpoint `player_api.php` do painel (com usuario/senha na query).
@@ -112,6 +137,29 @@ export function parseExcludedCategories(raw = process.env.HYPETV_EXCLUDE_CATEGOR
   const value = raw === undefined ? DEFAULT_EXCLUDED_CATEGORIES : raw
   const list = Array.isArray(value) ? value : String(value || '').split(',')
   return new Set(list.map(item => String(item).trim()).filter(Boolean))
+}
+
+/**
+ * Cookie de sessao verificada do painel, vindo do ambiente.
+ *
+ * O painel passou a exigir verificacao humana (Cloudflare Turnstile,
+ * `api/humano`) nas rotas `/api/x/k/`: sem o cookie emitido apos a
+ * verificacao, o `player_api.php` responde 403
+ * `{"error":"Confirme que você é uma pessoa para continuar","humano":true}`
+ * para qualquer cliente de servidor (Node/Netlify). No navegador o
+ * widget resolve e o cookie e gravado pela origem.
+ *
+ * Este modulo NAO resolve o desafio nem extrai cookie de navegador:
+ * quem opera a integracao cola, na variavel `HYPETV_COOKIE`, o header
+ * `Cookie:` da propria sessao verificada (o mesmo papel de uma chave
+ * de API). Vazio (padrao) = comportamento anterior, com erro claro
+ * quando o gate aparece.
+ *
+ * @param {string} [raw] valor do header Cookie completo (`nome=valor; ...`)
+ * @returns {string}
+ */
+export function parseHypetvCookie(raw = process.env.HYPETV_COOKIE) {
+  return String(raw || '').trim()
 }
 
 /**
@@ -162,23 +210,45 @@ export function buildStreamUrl(streamId, apiUrl = HYPETV_API_URL) {
  * @param {string} options.url
  * @param {number} options.timeoutMs
  * @param {typeof fetch} [options.fetchImpl]
+ * @param {string} [options.cookie] header Cookie da sessao verificada (env)
  * @returns {Promise<unknown>}
  */
-async function fetchJson({ url, timeoutMs, fetchImpl = fetch }) {
+async function fetchJson({ url, timeoutMs, fetchImpl = fetch, cookie = parseHypetvCookie() }) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
 
   try {
+    const headers = {
+      'User-Agent': USER_AGENT,
+      Accept: 'application/json',
+    }
+    const sessionCookie = parseHypetvCookie(cookie)
+    if (sessionCookie) headers.Cookie = sessionCookie
+
     const res = await fetchImpl(url, {
       signal: controller.signal,
-      headers: {
-        'User-Agent': USER_AGENT,
-        Accept: 'application/json',
-      },
+      headers,
       redirect: 'follow',
     })
 
-    if (!res.ok) throw new Error(`upstream respondeu HTTP ${res.status}`)
+    if (!res.ok) {
+      // Gate de verificacao humana do painel (Turnstile/`api/humano`):
+      // 403 `{"error":"Confirme que você é uma pessoa...","humano":true}`.
+      // Nao e erro transitorio: sem a sessao verificada, re-tentar nao adianta.
+      let humano = false
+      try {
+        const body = await (typeof res.clone === 'function' ? res.clone() : res).json()
+        humano = Boolean(body && (body.humano === true || /pessoa para continuar/i.test(String(body.error || ''))))
+      } catch {
+        humano = false
+      }
+      if (humano) {
+        throw new Error(
+          `upstream respondeu HTTP ${res.status} (verificacao humana/Turnstile do painel: configure HYPETV_COOKIE com a sessao verificada)`,
+        )
+      }
+      throw new Error(`upstream respondeu HTTP ${res.status}`)
+    }
     return await res.json()
   } finally {
     clearTimeout(timer)
@@ -315,15 +385,17 @@ export function mapHypetvCatalog({ streamsPayload, categoriesPayload, excluded }
  * @param {number} [options.timeoutMs]
  * @param {Set<string>} [options.excluded]
  * @param {typeof fetch} [options.fetchImpl]
+ * @param {string} [options.cookie] header Cookie da sessao verificada (env)
  */
 export async function fetchHypetvCatalog({
   timeoutMs = 15000,
   excluded = parseExcludedCategories(),
   fetchImpl = fetch,
+  cookie = parseHypetvCookie(),
 } = {}) {
   const [streamsPayload, categoriesPayload] = await Promise.all([
-    fetchJson({ url: HYPETV_STREAMS_URL, timeoutMs, fetchImpl }),
-    fetchJson({ url: HYPETV_CATEGORIES_URL, timeoutMs, fetchImpl }).catch(() => null),
+    fetchJson({ url: HYPETV_STREAMS_URL, timeoutMs, fetchImpl, cookie }),
+    fetchJson({ url: HYPETV_CATEGORIES_URL, timeoutMs, fetchImpl, cookie }).catch(() => null),
   ])
 
   return mapHypetvCatalog({ streamsPayload, categoriesPayload, excluded })
@@ -342,7 +414,7 @@ export async function fetchHypetvCatalog({
 function buildCatalogBody(catalog, { cached, stale = false, warning = '', generatedAt }) {
   const body = {
     generatedAt: generatedAt || new Date().toISOString(),
-    source: HYPETV_SOURCE_URL,
+    source: hypetvSourceUrl(),
     cached,
     count: catalog.channels.length,
     categories: catalog.categories,
@@ -366,6 +438,7 @@ function buildCatalogBody(catalog, { cached, stale = false, warning = '', genera
  * @param {number} [options.timeoutMs]
  * @param {Set<string>} [options.excluded]
  * @param {typeof fetch} [options.fetchImpl]
+ * @param {string} [options.cookie] header Cookie da sessao verificada (env)
  * @returns {Promise<{status: number, body: object}>}
  */
 export async function hypetvChannelsResponse({
@@ -374,13 +447,14 @@ export async function hypetvChannelsResponse({
   timeoutMs = 15000,
   excluded = parseExcludedCategories(),
   fetchImpl = fetch,
+  cookie = parseHypetvCookie(),
 }) {
   if (!force && cache.isFresh()) {
     return { status: 200, body: buildCatalogBody(cache.peek(), { cached: true }) }
   }
 
   try {
-    const catalog = await fetchHypetvCatalog({ timeoutMs, excluded, fetchImpl })
+    const catalog = await fetchHypetvCatalog({ timeoutMs, excluded, fetchImpl, cookie })
     cache.store(catalog)
     return { status: 200, body: buildCatalogBody(catalog, { cached: false }) }
   } catch (err) {
@@ -415,7 +489,7 @@ export function hypetvHealthResponse({ cache }) {
     status: 200,
     body: {
       ok: true,
-      source: HYPETV_SOURCE_URL,
+      source: hypetvSourceUrl(),
       cached: Boolean(catalog),
       channels: catalog ? catalog.channels.length : 0,
       cacheAgeMs: catalog ? Date.now() - cache.timestamp() : null,
@@ -434,6 +508,7 @@ export function hypetvHealthResponse({ cache }) {
  * @param {Set<string>} [options.excluded]
  * @param {typeof fetch} [options.fetchImpl]
  * @param {string} [options.prefix] prefixo das rotas ('/v3')
+ * @param {string} [options.cookie] header Cookie da sessao verificada (env)
  */
 export async function handleHypetvRequest({
   method,
@@ -443,6 +518,7 @@ export async function handleHypetvRequest({
   excluded = parseExcludedCategories(),
   fetchImpl = fetch,
   prefix = HYPETV_PREFIX,
+  cookie = parseHypetvCookie(),
 }) {
   const pathname = url.pathname.replace(/\/+$/, '') || '/'
   const channelsPath = prefix
@@ -470,6 +546,7 @@ export async function handleHypetvRequest({
       timeoutMs,
       excluded,
       fetchImpl,
+      cookie,
     })
     return { status, body, headers: { ...CORS_HEADERS } }
   }
