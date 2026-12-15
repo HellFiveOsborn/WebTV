@@ -11,6 +11,9 @@
  *      playlist) and parsed levels
  *   5b. No anti-AdBlock overlay from /pl/guard.js (#pe-guard) in the
  *      DOM — checked at the end AND after crossing one 15s guard tick
+ *   5c. Original player inaudible after takeover: captured #vp ref is
+ *      paused/muted/volume-0 and their hlsInst is destroyed (no
+ *      second, delayed audio track playing alongside ours)
  *   6. Drain 6s: at most 1 root-manifest fetch (original poller dead)
  *      and few .ts segment fetches (only our player active)
  *   7. Smoke-test window.WebTV.player (getStatus/quality/pause)
@@ -75,6 +78,15 @@ await page.addInitScript(() => {
       get(target, prop) { return target[prop]; }
     });
   }
+  // Keep a ref to the original #vp: after replaceDocument it is
+  // detached from the DOM but can keep playing (double-audio bug).
+  window.__vpRef = null;
+  setInterval(() => {
+    if (!window.__vpRef) {
+      const el = document.getElementById('vp');
+      if (el) window.__vpRef = el;
+    }
+  }, 100);
 });
 
 const navStart = Date.now();
@@ -214,6 +226,10 @@ const afterTick = await page.evaluate(() => ({
   peGuardCss: !!document.getElementById('pe-guard-css'),
   ourVideo: !!document.querySelector('#webtv-player-video'),
   status: window.WebTV && window.WebTV.player ? window.WebTV.player.getStatus() : null,
+  origVp: window.__vpRef
+    ? { paused: window.__vpRef.paused, muted: window.__vpRef.muted, volume: window.__vpRef.volume, ct: window.__vpRef.currentTime }
+    : null,
+  origHlsAlive: (() => { try { return typeof hlsInst !== 'undefined' && !!hlsInst; } catch (e) { return false; } })(),
 }));
 log(`After guard tick: ${JSON.stringify(afterTick)}`);
 if (afterTick.peGuard || afterTick.peGuardCss) {
@@ -221,6 +237,16 @@ if (afterTick.peGuard || afterTick.peGuardCss) {
 }
 if (!afterTick.ourVideo || !afterTick.status || !afterTick.status.found) {
   fail(`Our player did not survive the guard tick: ${JSON.stringify(afterTick)}`);
+}
+
+// 5c. Original player must stay inaudible: their async init() can
+// create hlsInst during our discovery; the detached #vp then plays
+// delayed audio in parallel if not silenced (reported bug).
+if (afterTick.origVp && !afterTick.origVp.paused && !afterTick.origVp.muted && afterTick.origVp.volume > 0) {
+  fail(`Original #vp audible after takeover (double audio): ${JSON.stringify(afterTick.origVp)}`);
+}
+if (afterTick.origHlsAlive) {
+  fail('Original hlsInst still alive after takeover (their MSE pipeline not destroyed)');
 }
 
 pass(`EmbedPrime replacement OK. Root fetches in drain: ${rootInDrain.length}, ` +

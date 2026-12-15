@@ -39,6 +39,17 @@
  * Antes de carregar o nosso Hls.js, o player original é desmontado
  * (instância Hls.js destruída + mídia pausada + rede de stream
  * bloqueada durante a troca) para não tocar áudio em paralelo.
+ *
+ * O init() deles é ASSÍNCRONO (guard → fetch API → followRedirects →
+ * só então `new Hls` + attachMedia(vp) + canplay→play). Um teardown
+ * one-shot no bootstrap perde a corrida quando eles criam o Hls
+ * DURANTE a nossa descoberta: a instância nascia depois da limpeza,
+ * o elemento #vp era destacado pelo replaceDocument ainda ligado à
+ * instância viva e, após liberarmos os wrappers, tocava em paralelo
+ * com atraso audível ("duas reproduções"). Defesa em camadas na
+ * seção 9: referências de mídia originais capturadas, play() delas
+ * bloqueado, silenciamento contínuo (pause+mute+destroy) varrendo a
+ * cada 1s e segundo teardown imediatamente antes da troca de DOM.
  * Os redirects do stream são resolvidos antes do loadSource
  * (fetch GET seguindo redirects; fallback /api/player/resolve,
  * igual ao player.js deles).
@@ -141,6 +152,9 @@
       _guardSweepTimer = setInterval(function() {
         killGuardOverlay();
         revivePlayerIfKilled();
+        // Rede anti-áudio-duplicado: se o player original (re)nasceu
+        // após o bootstrap, pausa/muta/destrói de novo (seção 9).
+        silenceOriginalPlayers();
       }, 1000);
     }
   }
@@ -474,19 +488,102 @@
     } catch (e) {}
   }
 
+  /**
+   * ─── Anti-áudio-duplicado (corrida com o init assíncrono deles) ───
+   *
+   * O teardown one-shot do bootstrap não basta: o init() do player.js
+   * (guard → API → followRedirects) pode criar o Hls DEPOIS dele, e o
+   * `canplay → vp.play()` deles então toca num elemento que nosso
+   * replaceDocument apenas destaca do DOM — mídia destacada continua
+   * audível. Reproduzido em CDP: #vp em play() desmutado 1,6s após a
+   * injeção, hlsInst ALIVE após o replace. Camadas:
+   *   1. Referências dos elementos de mídia originais capturadas
+   *      (continuam válidas mesmo destacadas do documento).
+   *   2. play() dessas referências (e do #vp) vira no-op resolvido —
+   *      o listener de canplay deles não consegue mais fazê-las tocar.
+   *   3. Silenciamento contínuo na varredura de 1s: pause + mute
+   *      (bypass do hook) + volume 0 + destroy do hlsInst renascido.
+   *      Sem removeAttribute/load aqui: esvaziar o src dispara o
+   *      fallback deles, que recria instância/fonte em loop.
+   *   4. teardownOriginalPlayer() de novo imediatamente antes de
+   *      trocar o documento (replaceDOM/replaceEmbedDOM).
+   */
+  var _origMediaEls = [];
+
+  function isOurMediaEl(el) {
+    return !!el && el.id === 'webtv-player-video';
+  }
+
+  function captureOriginalMedia() {
+    try {
+      var list = document.querySelectorAll('video, audio');
+      for (var i = 0; i < list.length; i++) {
+        var el = list[i];
+        if (!isOurMediaEl(el) && _origMediaEls.indexOf(el) === -1) {
+          _origMediaEls.push(el);
+        }
+      }
+    } catch (e) {}
+  }
+
+  function silenceOriginalMediaEl(el) {
+    try {
+      // Bypass do hook de muted (seção 2) via _webtvRemoteMute.
+      window._webtvRemoteMute = true;
+      try { el.muted = true; } catch (e) {}
+      window._webtvRemoteMute = false;
+      try { el.volume = 0; } catch (e) {}
+      try { if (!el.paused) el.pause(); } catch (e) {}
+    } catch (e) {
+      try { window._webtvRemoteMute = false; } catch (e2) {}
+    }
+  }
+
+  function silenceOriginalPlayers() {
+    captureOriginalMedia();
+    for (var i = 0; i < _origMediaEls.length; i++) {
+      silenceOriginalMediaEl(_origMediaEls[i]);
+    }
+    destroyOriginalHls();
+  }
+
+  function installPlayGuard() {
+    if (window.__webtv_play_guard) return;
+    window.__webtv_play_guard = true;
+    try {
+      var origPlay = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function() {
+        try {
+          if (this && (this.id === 'vp' || _origMediaEls.indexOf(this) !== -1)) {
+            return Promise.resolve();
+          }
+        } catch (e) {}
+        return origPlay.apply(this, arguments);
+      };
+    } catch (e) {}
+  }
+
   function teardownOriginalPlayer() {
+    captureOriginalMedia();
     try {
       var media = document.querySelectorAll('video, audio');
       for (var i = 0; i < media.length; i++) {
         try {
           var m = media[i];
-          m.pause();
-          m.removeAttribute('src');
-          try { m.load(); } catch (e) {}
+          if (!isOurMediaEl(m)) {
+            m.pause();
+            m.removeAttribute('src');
+            try { m.load(); } catch (e) {}
+          }
         } catch (e) {}
       }
     } catch (e) {}
     destroyOriginalHls();
+    // Muta as capturadas também (o load() acima já esvaziou, mas o
+    // estado final precisa ser inaudível mesmo se algo recriar fonte).
+    for (var j = 0; j < _origMediaEls.length; j++) {
+      silenceOriginalMediaEl(_origMediaEls[j]);
+    }
   }
 
   // ─── 10. Substituição do DOM (preserva window.WebTV.*) ──────────
@@ -570,6 +667,10 @@
 
   function replaceDOM() {
     try { if (window.__webtv_hls) { window.__webtv_hls.destroy(); window.__webtv_hls = null; } } catch (e) {}
+    // Segundo teardown: instância original criada DURANTE a descoberta
+    // (init assíncrono deles) é destruída/pausada/mutada aqui, antes
+    // de o elemento ser destacado pelo replaceDocument.
+    teardownOriginalPlayer();
     replaceDocument(
       '<head><title>' + esc(_pageTitle) + '</title><meta name="viewport" content="width=device-width,initial-scale=1">' + infoCss() + guardBaitCssTag() + '</head>' +
       '<body style="margin:0;background:#000;overflow:hidden;font-family:Arial,sans-serif">' +
@@ -587,6 +688,8 @@
   // Canais tipo != m3u8: a API devolve só o embed externo. Mantemos o
   // comportamento do player.js deles (iframe fullscreen) no nosso DOM.
   function replaceEmbedDOM(embedUrl) {
+    // Mesmo segundo teardown do caminho HLS (ver replaceDOM).
+    teardownOriginalPlayer();
     replaceDocument(
       '<head><title>' + esc(_pageTitle) + '</title><meta name="viewport" content="width=device-width,initial-scale=1">' + infoCss() + guardBaitCssTag() + '</head>' +
       '<body style="margin:0;background:#000;overflow:hidden;font-family:Arial,sans-serif">' +
@@ -1198,13 +1301,18 @@
   }
 
   // ─── 18. Bootstrap ────────────────────────────────────────────
-  // Ordem: capturar rede → desmontar player original (pausa/destroy)
-  // → descobrir o stream → bloquear rede de stream → trocar o DOM →
-  // → inicializar nosso player (libera os wrappers no loadSource).
+  // Ordem: capturar rede + bloquear play() original → desmontar player
+  // original (pausa/destroy) → descobrir o stream (silenciador de 1s e
+  // segundo teardown cobrem instância renascida nesse intervalo) →
+  // bloquear rede de stream → trocar o DOM → inicializar nosso player
+  // (libera os wrappers no loadSource).
   // A descoberta NÃO substitui o DOM antes: as camadas de
   // performance/inline dependem dos scripts/entries originais.
   function bootstrap() {
     installWrappers();
+    // play() do player original bloqueado desde já: o init assíncrono
+    // deles pode terminar durante a descoberta (seção 9).
+    installPlayGuard();
     // Overlay do guard pode já ter disparado antes da injeção tardia
     // (Android): remove já e mantém a varredura durante a descoberta.
     startGuardSweep();
