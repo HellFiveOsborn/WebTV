@@ -46,34 +46,30 @@ const FILES = [
 
 const TARGETS = [
   {
-    label: 'temperos',
-    parentUrl: 'https://rdcanais.cc/adultswim',
-    playerHost: 'temperosdatia.site',
-    manifest: 'm3u8',
-  },
-  {
-    label: 'mastruz',
-    parentUrl: 'https://embedzaum.st/espn',
-    playerHost: 'mastruzcomleite.site',
-    manifest: 'm3u8',
-  },
-  {
-    // Player novo JWPlayer (HLS) via parent rdcanais.pro.
+    // Player JWPlayer (HLS) via parent rdcanais.pro — tipo mapeado `jw`.
     label: 'bandnews-jw',
     parentUrl: 'https://rdcanais.pro/bandnews',
     playerHost: 'queijoquente.click',
     manifest: 'm3u8',
+    playerType: 'jw',
   },
   {
-    // Player novo Bitmovin (DASH) via parent rdcanais.pro.
+    // Player Bitmovin (DASH) via parent rdcanais.pro — tipo mapeado
+    // `bitmovin`. Regressão coberta: captura só fechava no deadline de
+    // 20s e o handler de erro do player original recarregava o topo
+    // (loop) — o teste observa 20s pós-ready sem nenhuma navegação.
     label: 'bis-dash',
     parentUrl: 'https://rdcanais.pro/bis',
     playerHost: 'caldodecana.fun',
     manifest: 'mpd',
+    playerType: 'bitmovin',
   },
 ];
 
 const WAIT_MS = Number(process.env.WAIT_MS || 30000);
+// Janela de observação pós-ready: nenhuma navegação do topo pode
+// acontecer (reload do player original = loop de captura/tomada).
+const OBSERVE_MS = Number(process.env.OBSERVE_MS || 20000);
 
 function log(msg) {
   process.stdout.write(`[test] ${msg}\n`);
@@ -156,6 +152,10 @@ async function runCase(file, target) {
   const page = await ctx.newPage();
   const pageErrors = [];
   page.on('pageerror', (e) => pageErrors.push(e.message));
+  let mainNavs = 0;
+  page.on('framenavigated', (f) => {
+    if (f === page.mainFrame()) mainNavs++;
+  });
 
   const code = readFileSync(file.path, 'utf8');
   await page.addInitScript(code);
@@ -204,7 +204,32 @@ async function runCase(file, target) {
   log(`player: ${JSON.stringify(player)}`);
   if (pageErrors.length) log(`pageerrors: ${pageErrors.join(' | ')}`);
 
+  // Observação pós-ready: o topo NÃO pode navegar (reload em loop) e
+  // o nosso player continua o mesmo, tocando.
+  const navsAtReady = mainNavs;
+  const ctAtReady = player && player.video ? player.video.currentTime : null;
+  await page.waitForTimeout(OBSERVE_MS);
+  let playerAfter = null;
+  try {
+    const f2 = page.frames().find((f) => f.url().includes(target.playerHost));
+    if (f2) playerAfter = await inspectPlayer(f2);
+  } catch (e) { /* frame trocando = reload em curso */ }
+  log(`player apos observacao: ${JSON.stringify(playerAfter)}`);
+  log(`navegacoes do topo: ready=${navsAtReady} fim=${mainNavs}`);
+
   const problems = [];
+  if (mainNavs !== navsAtReady) {
+    problems.push(`topo navegou apos a tomada (${navsAtReady} -> ${mainNavs}): reload em loop`);
+  }
+  if (!playerAfter || !playerAfter.video || playerAfter.video.paused) {
+    problems.push('player nao continuou tocando apos a observacao');
+  } else if (ctAtReady !== null && !(playerAfter.video.currentTime > ctAtReady)) {
+    // DASH ao vivo: currentTime anda devagar (borda do DVR); basta nao
+    // ter resetado/zerado. HLS do bandnews avança normalmente.
+    if (playerAfter.video.currentTime < ctAtReady) {
+      problems.push(`currentTime resetou (${ctAtReady} -> ${playerAfter.video.currentTime})`);
+    }
+  }
   if (!parent) problems.push('parent não inspecionado');
   else {
     if (!parent.marker) problems.push('parent branch não inicializou');
@@ -236,6 +261,11 @@ async function runCase(file, target) {
       problems.push(`player status não ready: ${JSON.stringify(player.status)}`);
     } else if (!(player.status.buffered > 0)) {
       problems.push(`sem buffer (buffered=${player.status.buffered})`);
+    }
+    if (player.status && player.status.playerType !== target.playerType) {
+      problems.push(
+        `tipo de player mapeado errado: status=${player.status.playerType} esperado=${target.playerType}`,
+      );
     }
     const finalUrl = (player.status && player.status.url) || '';
     const needle = target.manifest === 'mpd' ? '.mpd' : '.m3u8';

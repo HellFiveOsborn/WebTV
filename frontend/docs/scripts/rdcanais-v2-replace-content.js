@@ -42,6 +42,11 @@
  *     `file:".../playlist_nova-a.m3u8?sjwt=..."`;
  *   - Bitmovin (`caldodecana.fun`): config ofuscada em runtime,
  *     manifesto **DASH** (`.mpd`) via rede.
+ *
+ * Mapeamento de tipo por host (`PLAYER_TYPES`): `legacy` (Clappr com
+ * data-c), `jw` (JWPlayer/HLS) e `bitmovin` (Bitmovin/DASH). Em host
+ * rotativo desconhecido o tipo é detectado pela assinatura (data-c,
+ * lib do JW, lib/video do Bitmovin) — ver `detectPlayerType()`.
  * Para esses, o branch do player usa a captura genérica
  * (`installGenericCapture`): observa fetch/XHR, a API do JW
  * (`getPlaylist`), as performance entries e os scripts inline,
@@ -62,7 +67,7 @@
 
   console.log('[WebTV rdcanais v2] SCRIPT START hostname=' + location.hostname + ' href=' + location.href);
 
-  var SCRIPT_VERSION = '2.3.0';
+  var SCRIPT_VERSION = '2.4.0';
   var MARKER = '__webtv_rdcanais_v2';
   var VIDEO_ID = 'webtv-rdcanais-video';
   var CAPTURE_TIMEOUT_MS = 20000;
@@ -101,21 +106,31 @@
    * player também é ativado pela **assinatura no DOM** (`#player[data-c]`),
    * que é estável entre as rotações. Ver `watchLegacyPlayer()`.
    */
-  var PLAYER_HOSTS = {
-    'temperosdatia.site': true,
-    'mastruzcomleite.site': true,
-    'queijoquente.click': true,
-    'caldodecana.fun': true
+  /**
+   * Tipo de player por host do iframe.
+   *
+   *  - `legacy`: Clappr com `#player[data-c]` (stream HLS no data-c);
+   *  - `jw`: JWPlayer com manifesto HLS embutido/rede (ex.: `playlist_nova`);
+   *  - `bitmovin`: Bitmovin com manifesto DASH (`.mpd`, ex.: `cenc.mpd`).
+   *
+   * O host do player ROTACIONA: esta tabela é o caso conhecido, mas o
+   * tipo também é detectado pela assinatura da página em host
+   * desconhecido (`detectPlayerType`) — sem ela, cada rotação de
+   * domínio quebraria a injeção.
+   */
+  var PLAYER_TYPES = {
+    'temperosdatia.site': 'legacy',
+    'mastruzcomleite.site': 'legacy',
+    'queijoquente.click': 'jw',
+    'caldodecana.fun': 'bitmovin'
   };
 
-  /**
-   * Hosts com o player legado Clappr (`#player[data-c]`). Os demais
-   * hosts do player (JWPlayer/Bitmovin) usam a captura genérica.
-   */
-  var LEGACY_PLAYER_HOSTS = {
-    'temperosdatia.site': true,
-    'mastruzcomleite.site': true
-  };
+  var PLAYER_HOSTS = {};
+  for (var PLAYER_HOST_NAME in PLAYER_TYPES) PLAYER_HOSTS[PLAYER_HOST_NAME] = true;
+
+  function playerTypeForHost(host) {
+    return PLAYER_TYPES[host] || null;
+  }
 
   /**
    * Hosts de anúncio/redirecionamento.
@@ -388,6 +403,89 @@
     }
   }
 
+  /**
+   * Escudo anti-reload (`location.reload/assign/replace`, `history.go(0)`).
+   *
+   * Por que: quando tomamos o player (DOM destruído, rede do original
+   * bloqueada), o handler de erro do player do site (Bitmovin no bis,
+   * JW em outros casos) recarrega a página — inclusive o topo via
+   * `top.location.reload()`. Isso criava um loop: captura -> takeover
+   * -> reload -> captura... e o player original voltava a dominar a
+   * tela ("injeção não funcionou").
+   *
+   * O patch é no `Location.prototype` (a tentativa anterior no objeto
+   * `window.location` falhava: as props são do protótipo). Instalado
+   * no document-start, antes dos scripts do site cachearem a referência
+   * original. Só bloqueia DEPOIS da tomada (`__webtv_block_nav`), e o
+   * nosso próprio reload de renovação de token desativa o escudo antes
+   * de recarregar.
+   */
+  function installNavigationShield() {
+    if (window.__webtv_nav_shield_installed) return;
+    window.__webtv_nav_shield_installed = true;
+    if (typeof window.__webtv_block_nav !== 'boolean') window.__webtv_block_nav = false;
+
+    function navBlocked(method, arg) {
+      if (!window.__webtv_block_nav) return false;
+      log('nav shield: bloqueado ' + method + (arg ? ' -> ' + arg : ''), 'href=' + location.href);
+      return true;
+    }
+
+    try {
+      var locProto = Object.getPrototypeOf(window.location);
+      var origReload = locProto.reload;
+      var origAssign = locProto.assign;
+      var origReplace = locProto.replace;
+      Object.defineProperty(locProto, 'reload', {
+        configurable: true,
+        writable: true,
+        value: function () {
+          if (navBlocked('location.reload')) return;
+          return origReload.apply(this, arguments);
+        }
+      });
+      Object.defineProperty(locProto, 'assign', {
+        configurable: true,
+        writable: true,
+        value: function (url) {
+          if (navBlocked('location.assign', url)) return;
+          return origAssign.apply(this, arguments);
+        }
+      });
+      Object.defineProperty(locProto, 'replace', {
+        configurable: true,
+        writable: true,
+        value: function (url) {
+          if (navBlocked('location.replace', url)) return;
+          return origReplace.apply(this, arguments);
+        }
+      });
+    } catch (e) {
+      log('nav shield (location) falhou', e);
+    }
+
+    try {
+      var histProto = Object.getPrototypeOf(window.history);
+      var origGo = histProto.go;
+      Object.defineProperty(histProto, 'go', {
+        configurable: true,
+        writable: true,
+        value: function (n) {
+          if (!n && navBlocked('history.go(0)')) return;
+          return origGo.apply(this, arguments);
+        }
+      });
+    } catch (e) {}
+  }
+
+  function activateNavigationShield() {
+    window.__webtv_block_nav = true;
+  }
+
+  function deactivateNavigationShield() {
+    window.__webtv_block_nav = false;
+  }
+
   // ─── Áudio: persistência + proteção contra re-mute ────────────────
   // Roda nos dois lados (parent e iframe). No iframe o sessionStorage é
   // do host do player, então o unlock é independente do parent.
@@ -415,7 +513,7 @@
   // PLAYER (iframe do host do player, document-start)
   // ─────────────────────────────────────────────────────────────────
 
-  function startPlayer(generic) {
+  function startPlayer(playerType) {
     var markerKey = MARKER + '_v' + SCRIPT_VERSION;
     if (window[markerKey]) return;
     for (var k in window) {
@@ -428,11 +526,15 @@
     // integracao) consulta. O com versao existe para uma versao nova
     // poder substituir a antiga sem deixar estado antigo para tras.
     window[MARKER] = SCRIPT_VERSION;
+    // Antes dos scripts do site: o escudo precisa estar no protótipo
+    // antes de o player original cachear `location.reload` etc.
+    installNavigationShield();
 
     var state = {
       raw: null,
       json: null,
-      generic: !!generic,
+      generic: playerType !== 'legacy',
+      playerType: playerType || 'generic',
       dash: null,
       _releaseGeneric: null,
       urls: [],
@@ -625,6 +727,7 @@
         return {
           found: false,
           ready: false,
+          playerType: state.playerType,
           quality: { current: current, levels: getQualityLevels() }
         };
       }
@@ -641,6 +744,7 @@
             ? video.buffered.end(video.buffered.length - 1)
             : 0,
         src: video.currentSrc || '',
+        playerType: state.playerType,
         url: state.urls[state.sourceIndex] || '',
         sourceIndex: state.sourceIndex,
         isLive: isLive(video),
@@ -823,6 +927,9 @@
                 log('reloading iframe to renew token');
                 setTimeout(function () {
                   try {
+                    // Renovação de token é NOSSA: desativa o escudo
+                    // anti-reload antes de recarregar o iframe.
+                    deactivateNavigationShield();
                     location.reload();
                   } catch (e) {}
                 }, 800);
@@ -1251,6 +1358,9 @@
     function onCaptured(raw) {
       log('data-c capturado (' + raw.length + ' chars)');
       cleanupCapture();
+      // Tomada: o player original não pode recarregar a página daqui
+      // em diante (handler de erro dele fazia reload em loop).
+      activateNavigationShield();
       killPlayerScripts();
 
       var json = decodeDataC(raw);
@@ -1308,6 +1418,7 @@
         // legado — tenta a captura genérica antes de falhar.
         log('data-c timeout: tentando captura generica');
         state.generic = true;
+        if (state.playerType === 'legacy') state.playerType = 'generic';
         installGenericCapture();
       }, CAPTURE_TIMEOUT_MS);
     }
@@ -1346,11 +1457,16 @@
         return /\.(m3u8|mpd|ts|m4s|mp4|aac|vtt)(\?|#|$)/i.test(s) || /\/hls\//i.test(s);
       }
 
+      var bestSince = 0;
+
       function consider(u) {
         var s = String(u || '');
         var rank = rankManifest(s);
         if (!rank) return;
-        if (!best || rank > best.rank) best = { url: s, rank: rank };
+        if (!best || rank > best.rank) {
+          best = { url: s, rank: rank };
+          bestSince = now();
+        }
       }
 
       function restoreNet() {
@@ -1400,13 +1516,58 @@
             try { media[i].pause(); } catch (e) {}
           }
         } catch (e) {}
-        // JWPlayer: destrói a instância conhecida pelo id do container.
-        // Bitmovin: a instância vive no escopo do script do site; o
-        // bloqueio de rede + a troca do DOM encerram o pipeline dela.
+        // JWPlayer: destrói a instância pelo id do container (o id
+        // varia — `player` no bandnews, mas procuramos qualquer id com
+        // "player" no DOM) e pela referência comum `window.player`.
         try {
+          var jwCands = [];
           if (typeof window.jwplayer === 'function') {
-            var inst = window.jwplayer('player');
-            if (inst && typeof inst.remove === 'function') inst.remove();
+            try { jwCands.push(window.jwplayer('player')); } catch (e1) {}
+            try {
+              var pcs = document.querySelectorAll('[id]');
+              for (var pi = 0; pi < pcs.length && pi < 60; pi++) {
+                var pid = pcs[pi].id;
+                if (pid && pid.toLowerCase().indexOf('player') !== -1) {
+                  try { jwCands.push(window.jwplayer(pid)); } catch (e2) {}
+                }
+              }
+            } catch (e3) {}
+          }
+          if (window.player && typeof window.player.remove === 'function') jwCands.push(window.player);
+          for (var pj = 0; pj < jwCands.length; pj++) {
+            try {
+              if (jwCands[pj] && typeof jwCands[pj].remove === 'function') jwCands[pj].remove();
+            } catch (e4) {}
+          }
+        } catch (e) {}
+        // Bitmovin: a instância vive no escopo do script do site (não é
+        // global). Tentativa best-effort: candidatos conhecidos +
+        // varredura rasa dos props do window pela API do Bitmovin
+        // (`load` + `destroy`). Se não achar, o bloqueio de rede, a
+        // troca do DOM e o escudo anti-reload encerram o pipeline: a
+        // instância órfã pode falhar — mas sem recarregar a página.
+        try {
+          var bmCands = [window.player, window.bitmovinPlayer, window.playerInstance];
+          try {
+            var wkeys = Object.getOwnPropertyNames(window);
+            for (var wi = 0; wi < wkeys.length; wi++) {
+              var wv;
+              try { wv = window[wkeys[wi]]; } catch (e5) { continue; }
+              if (
+                wv &&
+                typeof wv === 'object' &&
+                typeof wv.destroy === 'function' &&
+                typeof wv.load === 'function'
+              ) {
+                bmCands.push(wv);
+              }
+            }
+          } catch (e6) {}
+          for (var bi = 0; bi < bmCands.length; bi++) {
+            var bm = bmCands[bi];
+            if (!bm) continue;
+            try { if (typeof bm.unload === 'function') bm.unload(); } catch (e7) {}
+            try { if (typeof bm.destroy === 'function') bm.destroy(); } catch (e8) {}
           }
         } catch (e) {}
       }
@@ -1421,6 +1582,9 @@
         finished = true;
         cleanupGeneric();
         log('stream generico encontrado (rank ' + found.rank + ')', found.url);
+        // Tomada: neutraliza o reload do handler de erro do player
+        // original (era ele que reiniciava o ciclo no bis/Bitmovin).
+        activateNavigationShield();
         killPlayerScripts();
         teardownOriginals();
         blocked = true;
@@ -1471,7 +1635,17 @@
         tryJwApi();
         tryPerformance();
         tryInline();
-        if (best && best.rank >= 90) finish(best);
+        if (best && best.rank >= 90) {
+          finish(best);
+          return;
+        }
+        // Manifesto de rank menor (DASH `.mpd` = 50, HLS genérico = 60)
+        // estável por 2,5s: fecha a captura. Sem isto o DASH esperava
+        // o deadline de 20s inteiro — o player original dominava a
+        // tela por 20s e parecia que "a injeção não funcionou".
+        if (best && best.rank >= 50 && bestSince && now() - bestSince >= 2500) {
+          finish(best);
+        }
       }
 
       pollTimer = setInterval(poll, 200);
@@ -1756,7 +1930,7 @@
     window.addEventListener('beforeunload', destroyPlayer);
 
     installCapture();
-    log('player branch ativo em', location.hostname, 'v' + SCRIPT_VERSION);
+    log('player branch ativo em', location.hostname, 'type=' + state.playerType, 'v' + SCRIPT_VERSION);
   }
 
   // ─────────────────────────────────────────────────────────────────
@@ -1779,6 +1953,12 @@
     window[markerKey] = SCRIPT_VERSION;
     // Marcador **sem versao** (contrato publico / teste de integracao).
     window[MARKER + '_parent'] = SCRIPT_VERSION;
+    // O handler de erro do player original recarrega o TOPO
+    // (`top.location.reload()`) quando destruímos o pipeline dele no
+    // iframe. O escudo no parent neutraliza esse reload já — ele é
+    // ativado junto com o branch do parent.
+    installNavigationShield();
+    activateNavigationShield();
 
     var state = {
       iframe: null,
@@ -2474,7 +2654,7 @@
    * Numa página que não é player nenhum, nada acontece: sem overlay
    * de erro e sem evento `player:error` - só silêncio. Se aparecer
    * player novo (JWPlayer/Bitmovin, sem `data-c`), o branch genérico
-   * assume (`startPlayer(true)` + `installGenericCapture`).
+   * assume (`startPlayer('bitmovin'|'jw'|'generic')` + captura genérica).
    */
   function watchLegacyPlayer() {
     var deadline = now() + LEGACY_WATCH_TIMEOUT_MS;
@@ -2521,17 +2701,41 @@
       }
     }
 
+    /**
+     * Tipo do player pela assinatura da página (host rotativo).
+     *
+     *  - `legacy`: `#player[data-c]` (Clappr do rdcanais.cc antigo);
+     *  - `bitmovin`: lib/video do Bitmovin (DASH `.mpd`);
+     *  - `jw`: lib do JWPlayer (HLS);
+     *  - `generic`: nenhum dos três — captura genérica mesmo assim.
+     */
+    function detectPlayerType() {
+      try {
+        if (document.querySelector('#player[data-c]')) return 'legacy';
+        if (
+          window.bitmovin ||
+          document.querySelector('script[src*="bitmovin" i]') ||
+          document.querySelector('video[id*="bitmovin" i]')
+        ) {
+          return 'bitmovin';
+        }
+        if (
+          typeof window.jwplayer === 'function' ||
+          document.querySelector('script[src*="jwplayer" i]')
+        ) {
+          return 'jw';
+        }
+      } catch (e) {}
+      return 'generic';
+    }
+
     function begin() {
       if (started) return;
       started = true;
       cleanup();
-      if (hasLegacyPlayer()) {
-        log('player legado detectado em', location.hostname);
-        startPlayer(false);
-      } else {
-        log('player generico detectado em', location.hostname);
-        startPlayer(true);
-      }
+      var detected = detectPlayerType();
+      log('player ' + detected + ' detectado em', location.hostname);
+      startPlayer(detected);
     }
 
     timer = setInterval(function () {
@@ -2560,8 +2764,8 @@
   var host = hostOf(location.href);
   log('BOOTSTRAP host=' + host + ' PLAYER_HOSTS=' + Object.keys(PLAYER_HOSTS).join(',') + ' PARENT_HOSTS=' + Object.keys(PARENT_HOSTS).join(','));
   if (PLAYER_HOSTS[host]) {
-    log('-> starting PLAYER branch');
-    startPlayer(!LEGACY_PLAYER_HOSTS[host]);
+    log('-> starting PLAYER branch type=' + playerTypeForHost(host));
+    startPlayer(playerTypeForHost(host));
   } else if (PARENT_HOSTS[host]) {
     log('-> starting PARENT branch');
     startParent();
