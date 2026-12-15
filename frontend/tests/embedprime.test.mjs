@@ -9,6 +9,8 @@
  *   5. Assert: #webtv-player-video present, exactly 1 <video>,
  *      Hls.js loaded the ROOT manifest (index.m3u8, not a media
  *      playlist) and parsed levels
+ *   5b. No anti-AdBlock overlay from /pl/guard.js (#pe-guard) in the
+ *      DOM — checked at the end AND after crossing one 15s guard tick
  *   6. Drain 6s: at most 1 root-manifest fetch (original poller dead)
  *      and few .ts segment fetches (only our player active)
  *   7. Smoke-test window.WebTV.player (getStatus/quality/pause)
@@ -140,6 +142,8 @@ const finalState = await page.evaluate(() => ({
   status: window.WebTV && window.WebTV.player ? window.WebTV.player.getStatus() : null,
   qualityLevels: window.WebTV && window.WebTV.player && window.WebTV.player.quality
     ? window.WebTV.player.quality.getLevels() : null,
+  peGuard: !!document.getElementById('pe-guard'),
+  peGuardCss: !!document.getElementById('pe-guard-css'),
 }));
 log(`Final state: ${JSON.stringify(finalState, null, 2)}`);
 
@@ -196,6 +200,28 @@ if (!apiSmoke.paused || apiSmoke.paused.ok !== true) {
   fail(`player.pause() did not return {ok:true}: ${JSON.stringify(apiSmoke.paused)}`);
 }
 // play() result is logged only: autoplay-with-sound policies vary by browser.
+
+// 5. No anti-AdBlock overlay (/pl/guard.js) — neither now nor after
+// crossing one 15s guard recheck tick (the guard kept running after
+// our takeover and re-showed #pe-guard over the player on the TV).
+if (finalState.peGuard || finalState.peGuardCss) {
+  fail(`Guard overlay present after takeover (peGuard=${finalState.peGuard}, peGuardCss=${finalState.peGuardCss})`);
+}
+log('Waiting 16s to cross one guard recheck tick (15s)…');
+await page.waitForTimeout(16000);
+const afterTick = await page.evaluate(() => ({
+  peGuard: !!document.getElementById('pe-guard'),
+  peGuardCss: !!document.getElementById('pe-guard-css'),
+  ourVideo: !!document.querySelector('#webtv-player-video'),
+  status: window.WebTV && window.WebTV.player ? window.WebTV.player.getStatus() : null,
+}));
+log(`After guard tick: ${JSON.stringify(afterTick)}`);
+if (afterTick.peGuard || afterTick.peGuardCss) {
+  fail(`Guard overlay appeared after the 15s recheck tick (peGuard=${afterTick.peGuard}, peGuardCss=${afterTick.peGuardCss})`);
+}
+if (!afterTick.ourVideo || !afterTick.status || !afterTick.status.found) {
+  fail(`Our player did not survive the guard tick: ${JSON.stringify(afterTick)}`);
+}
 
 pass(`EmbedPrime replacement OK. Root fetches in drain: ${rootInDrain.length}, ` +
      `.ts fetches: ${tsInDrain.length}, MediaSources total: ${finalState.totalMS}, ` +

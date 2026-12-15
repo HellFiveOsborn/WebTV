@@ -3,8 +3,19 @@
  *
  * Substitui o player do EmbedPrime (`/pl/player.js` + Hls.js próprio)
  * por um player Hls.js nosso, preservando o contrato WebTV
- * (window.WebTV.events / player) e o guard anti-sandbox/adblock da
- * página (ele continua rodando; em contexto normal libera a página).
+ * (window.WebTV.events / player).
+ *
+ * O guard anti-adblock da página (`/pl/guard.js`) é neutralizado em
+ * camadas — ver seção 2b: ele verifica um bait (div de anúncio) e o
+ * stub `/pl/ads/adsbygoogle.js` (`window.__pe_ad`) no início e a cada
+ * 15s, além de um fetch ao Google; ao "detectar" adblock, mostra
+ * `#pe-guard` fullscreen, esconde `body>*` e mata todo `<video>` via
+ * MutationObserver. Como nossa troca de DOM remove o bait uma vez,
+ * qualquer disparo posterior do guard reinstalava o overlay por cima
+ * do nosso player. Defesa: `__pe_ad=1`, CSS do bait sempre visível,
+ * fetch do Google fingido durante a captura, varredura do overlay e
+ * troca do `documentElement` inteiro (o observer do guard fica órfão
+ * no nó antigo e para de disparar).
  *
  * Comportamento:
  *   1. Mantém window.WebTV.* intacto (appBridge.js não é removido)
@@ -58,6 +69,109 @@
         }
       });
     }
+  } catch (e) {}
+
+  // ─── 2b. Neutralização do guard anti-AdBlock (/pl/guard.js) ─────
+  // O guard (IIFE já executado quando injetamos tarde no Android)
+  // re-verifica bait+stub a cada 15s e pode disparar DEPOIS da nossa
+  // troca de DOM. Camadas:
+  //   1. `__pe_ad = 1` — baitScript() do guard lê essa flag no onload.
+  //   2. CSS do bait sempre visível (!important) — vence o
+  //      display:none cosmético de bloqueadores.
+  //   3. Fetch do Google fingido OK durante a captura (wrapper) —
+  //      baitNetwork() só conta "adblock" se esse fetch falhar.
+  //   4. Troca do documentElement (replaceDocument) — o observer do
+  //      guard, preso ao <html> antigo, morre junto.
+  //   5. Varredura contínua de #pe-guard/#pe-guard-css (rede de
+  //      segurança para disparo tardio).
+  try { window.__pe_ad = 1; } catch (e) {}
+
+  var GUARD_BAIT_CSS =
+    '.ad.adsbox.ad-banner.adsbygoogle.pub_300x250.text-ad.textAd.banner_ad.ad-placement{' +
+    'display:block!important;visibility:visible!important;height:250px!important}';
+
+  function guardBaitCssTag() {
+    return '<style id="webtv-guard-bait-css">' + GUARD_BAIT_CSS + '</style>';
+  }
+
+  /**
+   * Esconde o overlay do guard SEM removê-lo do DOM.
+   *
+   * Remover `#pe-guard` é armadilha: o MutationObserver do guard
+   * (childList/subtree na raiz) o reinsere a cada mutação — e a nossa
+   * remoção vira outra mutação... loop infinito de mutações travando
+   * a página (observado em teste). Já mudar `style` é mutação de
+   * atributo, fora do escopo dos dois observers: o overlay fica
+   * invisível e nada mais dispara. O CSS `#pe-guard-css`
+   * (`body>*:not(#pe-guard){display:none}`) pode ser REMOVIDO: a
+   * remoção não é addedNode, o callback do guard só confere que o
+   * elemento ainda está lá (está, escondido) e nada reinsere.
+   * Depois da troca do documentElement, o observer do guard morre
+   * junto com a raiz antiga e este sweep vira só rede de segurança.
+   */
+  function killGuardOverlay() {
+    try {
+      var gc = document.getElementById('pe-guard-css');
+      if (gc) { try { gc.remove(); } catch (e) {} }
+      var g = document.getElementById('pe-guard');
+      if (g && g.style.display !== 'none') {
+        g.style.setProperty('display', 'none', 'important');
+        g.style.setProperty('visibility', 'hidden', 'important');
+        g.style.setProperty('pointer-events', 'none', 'important');
+      }
+    } catch (e) {}
+  }
+
+  var _guardSweepTimer = null;
+
+  function startGuardSweep() {
+    killGuardOverlay();
+    try {
+      // Re-observar a raiz ATUAL: após replaceDocument, um observer
+      // criado na raiz antiga fica órfão (mesmo destino do observer
+      // do guard — que é justamente o que queremos para o dele).
+      if (window.__webtv_guard_obs) {
+        try { window.__webtv_guard_obs.disconnect(); } catch (e) {}
+      }
+      var obs = new MutationObserver(function() { killGuardOverlay(); });
+      obs.observe(document.documentElement, { childList: true, subtree: true });
+      window.__webtv_guard_obs = obs;
+    } catch (e) {}
+    if (!_guardSweepTimer) {
+      _guardSweepTimer = setInterval(function() {
+        killGuardOverlay();
+        revivePlayerIfKilled();
+      }, 1000);
+    }
+  }
+
+  /**
+   * Se o guard disparar DEPOIS da tomada, o killMedia() dele remove
+   * nosso <video> do DOM (o overlay a gente esconde, mas o elemento
+   * já era). O latch `blocked` dele impede novo disparo, então basta
+   * remontar o player uma vez (cooldown de 10s contra ping-pong).
+   */
+  var _lastRevive = 0;
+
+  function revivePlayerIfKilled() {
+    try {
+      if (!_discovered || _discovered.embed) return;
+      if (findVideo()) return;
+      var now = Date.now();
+      if (now - _lastRevive < 10000) return;
+      _lastRevive = now;
+      replaceDOM();
+      initPlayer();
+    } catch (e) {}
+  }
+
+  // CSS do bait já no documento atual (antes da troca de DOM): o
+  // próximo tick do guard (15s) já encontra o bait "visível".
+  try {
+    var _baitStyle = document.createElement('style');
+    _baitStyle.id = 'webtv-guard-bait-css';
+    _baitStyle.textContent = GUARD_BAIT_CSS;
+    (document.head || document.documentElement).appendChild(_baitStyle);
   } catch (e) {}
 
   // ─── 3. Constantes e estado ─────────────────────────────────────
@@ -121,6 +235,15 @@
         try {
           u = (typeof input === 'string') ? input : (input && input.url) || '';
           noteCaptured(u);
+          // Guard anti-AdBlock (baitNetwork): só conta "adblock" se o
+          // fetch ao Google FALHAR (timeout não conta). Em rede com
+          // bloqueador de DNS ele falha rápido e o guard mostra o
+          // overlay. Fingimos um 200 opaco — somente enquanto os
+          // wrappers estão instalados (janela da descoberta); o
+          // player deles e o nosso não buscam nada desse domínio.
+          if (/pagead2\.googlesyndication\.com/i.test(u)) {
+            return Promise.resolve(new Response('', { status: 200, statusText: 'OK' }));
+          }
           if (_blockStreams && isStreamRequest(u)) {
             return Promise.reject(new DOMException('Blocked by WebTV', 'AbortError'));
           }
@@ -422,33 +545,60 @@
     });
   }
 
+  /**
+   * Troca o documento inteiro substituindo o próprio <html>.
+   *
+   * Trocar só o `innerHTML` mantém o mesmo nó raiz — e observers do
+   * site presos nele (o do #pe-guard, que reinsere o overlay e mata
+   * `<video>` novo) continuam disparando. Com um <html> novo, eles
+   * ficam órfãos no nó antigo. Fallback: innerHTML (comportamento
+   * anterior) se o documento parseado não puder ser adotado.
+   */
+  function replaceDocument(html) {
+    try {
+      var doc2 = new DOMParser().parseFromString(html, 'text/html');
+      var newRoot = doc2 && doc2.documentElement;
+      var oldRoot = document.documentElement;
+      if (newRoot && oldRoot && newRoot !== oldRoot) {
+        document.replaceChild(newRoot, oldRoot);
+        return true;
+      }
+    } catch (e) {}
+    try { document.documentElement.innerHTML = html; return true; } catch (e) {}
+    return false;
+  }
+
   function replaceDOM() {
     try { if (window.__webtv_hls) { window.__webtv_hls.destroy(); window.__webtv_hls = null; } } catch (e) {}
-    document.documentElement.innerHTML =
-      '<head><title>' + esc(_pageTitle) + '</title><meta name="viewport" content="width=device-width,initial-scale=1">' + infoCss() + '</head>' +
+    replaceDocument(
+      '<head><title>' + esc(_pageTitle) + '</title><meta name="viewport" content="width=device-width,initial-scale=1">' + infoCss() + guardBaitCssTag() + '</head>' +
       '<body style="margin:0;background:#000;overflow:hidden;font-family:Arial,sans-serif">' +
         '<video id="' + VIDEO_SELECTOR.slice(1) + '" autoplay playsinline ' +
         'style="width:100vw;height:100vh;object-fit:contain;background:#000"></video>' +
         infoHtml() +
         overlaysHtml() +
-      '</body>';
+      '</body>'
+    );
     bindRetry();
     bindInfoLogo();
+    startGuardSweep();
   }
 
   // Canais tipo != m3u8: a API devolve só o embed externo. Mantemos o
   // comportamento do player.js deles (iframe fullscreen) no nosso DOM.
   function replaceEmbedDOM(embedUrl) {
-    document.documentElement.innerHTML =
-      '<head><title>' + esc(_pageTitle) + '</title><meta name="viewport" content="width=device-width,initial-scale=1">' + infoCss() + '</head>' +
+    replaceDocument(
+      '<head><title>' + esc(_pageTitle) + '</title><meta name="viewport" content="width=device-width,initial-scale=1">' + infoCss() + guardBaitCssTag() + '</head>' +
       '<body style="margin:0;background:#000;overflow:hidden;font-family:Arial,sans-serif">' +
         '<iframe src="' + esc(embedUrl) + '" allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture" ' +
         'style="position:fixed;inset:0;width:100%;height:100%;border:0;background:#000"></iframe>' +
         infoHtml() +
         overlaysHtml() +
-      '</body>';
+      '</body>'
+    );
     bindRetry();
     bindInfoLogo();
+    startGuardSweep();
   }
 
   // ─── 11. Status overlay (leve, throttle) ────────────────────────
@@ -1055,6 +1205,9 @@
   // performance/inline dependem dos scripts/entries originais.
   function bootstrap() {
     installWrappers();
+    // Overlay do guard pode já ter disparado antes da injeção tardia
+    // (Android): remove já e mantém a varredura durante a descoberta.
+    startGuardSweep();
     teardownOriginalPlayer();
 
     discoverStreamUrl().then(function(found) {
